@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+pydantic
+qdrant-client
+sentence-transformers
+numpy
+scikit-learn
+python-dotenv
+loguru
