@@ -1,0 +1,138 @@
+# pyright: reportUndefinedVariable=false
+"""
+Retrieval Audit Agent
+
+Responsibilities:
+    - Retrieve context from rag_documents
+    - Evaluate similarity confidence
+    - Detect hallucination / low-evidence risk
+    - Persist audit traces and failures into Qdrant
+
+This agent does not generate answers.
+"""
+
+from dataclasses import dataclass
+from typing import Any, Dict, List
+
+from sentence_transformers import SentenceTransformer
+
+from app.qdrant.client import get_qdrant_client
+from app.qdrant.collections import (
+    RAG_DOCUMENTS,
+    RAG_FAILURES,
+    RETRIEVAL_TRACES,
+)
+from app.qdrant.memory_ops import upsert_memory
+
+
+# Data Models
+@dataclass
+class AuditResult:
+    query: str
+    avg_similarity: float
+    top_k: int
+    hallucination_risk: bool
+    retrieved_payloads: List[Dict[str, Any]]
+
+
+# Retrieval Audit Agent
+class RetrievalAuditAgent:
+    def __init__(
+        self,
+        top_k: int = 5,
+        embedding_model_name: str = "all-mpnet-base-v2",
+        similarity_threshold: float = 0.55,
+    ):
+        self.model = SentenceTransformer(embedding_model_name)
+        self.similarity_threshold = similarity_threshold
+        self.top_k = top_k
+        self.client = get_qdrant_client()
+
+        # Safety check
+        assert self.model.get_sentence_embedding_dimension() == 768, (
+            "Embedding dimension mismatch"
+        )
+
+    def audit(self, query: str) -> AuditResult:
+        query_vector = self._embed(query)
+
+        results = self.client.query_points(
+            collection_name=RAG_DOCUMENTS,
+            query=query_vector,
+            limit=self.top_k,
+            with_payload=True,
+        ).points
+
+        if not results:
+            avg_similarity = 0.0
+        else:
+            avg_similarity = sum(r.score for r in results) / len(results)
+
+        hallucination_risk = avg_similarity < self.similarity_threshold
+
+        retrieved_payloads = [{"score": r.score, "payload": r.payload} for r in results]
+
+        # Persist audit trace
+        self._write_retrieval_trace(
+            query=query,
+            avg_similarity=avg_similarity,
+            hallucination_risk=hallucination_risk,
+        )
+
+        # Persist failure if needed
+        if hallucination_risk:
+            self._write_failure(
+                query=query,
+                avg_similarity=avg_similarity,
+            )
+
+        return AuditResult(
+            query=query,
+            top_k=self.top_k,
+            avg_similarity=avg_similarity,
+            hallucination_risk=hallucination_risk,
+            retrieved_payloads=retrieved_payloads,
+        )
+
+    def _embed(self, text: str) -> List[float]:
+        vector = self.model.encode(text, normalize_embeddings=True)
+        return vector.tolist()
+
+    def _write_retrieval_trace(
+        self,
+        query: str,
+        avg_similarity: float,
+        hallucination_risk: bool,
+    ):
+        upsert_memory(
+            collection=RETRIEVAL_TRACES,
+            vector=self._embed(query),
+            payload={
+                "query_text": query,
+                "avg_similarity_score": avg_similarity,
+                "confidence_score": avg_similarity,
+                "hallucination_flag": hallucination_risk,
+                "retriever_version": "baseline-v1",
+            },
+        )
+
+    def _write_failure(
+        self,
+        query: str,
+        avg_similarity: float,
+    ):
+        upsert_memory(
+            collection=RAG_FAILURES,
+            vector=self._embed(query),
+            payload={
+                "query_text": query,
+                "severity": "high",
+                "failure_type": "low_evidence",
+                "resolution_status": "open",
+                "root_cause": (
+                    "Low semantic similarity between query and retrieved context"
+                ),
+                "retriever_version": "baseline-v1",
+                "confidence_score": avg_similarity,
+            },
+        )
