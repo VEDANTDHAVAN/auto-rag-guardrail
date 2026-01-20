@@ -15,9 +15,12 @@ It is a pure producer of long-term knowledge memory.
 """
 
 from dataclasses import dataclass
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
+import torch
+from PIL import Image
 from sentence_transformers import SentenceTransformer
+from transformers import CLIPModel, CLIPProcessor
 
 from app.qdrant.collections import RAG_DOCUMENTS
 from app.qdrant.memory_ops import upsert_memory
@@ -27,8 +30,10 @@ from app.qdrant.memory_ops import upsert_memory
 @dataclass
 class IngestionItem:
     # Represents a single ingestible unit
-    content: str
-    metadata: Dict[str, Any]
+    # Exactly ONE of 'content' or 'image_path' must be provided.
+    content: Optional[str] = None
+    image_path: Optional[str] = None
+    metadata: Dict[str, Any] | None = None
 
 
 # Ingestion Agent
@@ -38,7 +43,33 @@ class IngestionAgent:
         self,
         embedding_model_name: str = "all-mpnet-base-v2",
     ):
+        # Text embedding model (768-dim)
         self.model = SentenceTransformer(embedding_model_name)
+        # Image embedding model (CLIP -> projected to 768)
+        self.clip_model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32")
+        self.clip_processor = CLIPProcessor.from_pretrained(
+            "openai/clip-vit-base-patch32"
+        )
+        # Projection: CLIP 512 -> Qdrant 768
+        self.clip_projection = torch.nn.Linear(512, 768)
+
+    def _embed_image(self, image_path: str) -> List[float]:
+        image = Image.open(image_path).convert("RGB")
+        inputs = self.clip_processor(
+            images=image,
+            return_tensors="pt",
+        )
+
+        with torch.no_grad():
+            features = self.clip_model.get_image_features(**inputs)
+
+        # Normalize CLIP output
+        features = features / features.norm(dim=-1, keepdim=True)
+        # Project to 768-dim
+        projected = self.clip_projection(features)
+        projected = projected / projected.norm(dim=-1, keepdim=True)
+
+        return projected.squeeze(0).tolist()
 
     def ingest(self, items: List[IngestionItem]) -> List[str]:
         # Ingest a list of items into long-term memory.
@@ -46,20 +77,41 @@ class IngestionAgent:
         point_ids: List[str] = []
 
         for item in items:
-            embedding = self._embed(item.content)
+            metadata = item.metadata or {}
+
+            if item.content:
+                vector = self._embed_text(item.content)
+                payload = {
+                    "content-type": "text",
+                    **metadata,
+                    "content_preview": item.content[:200],
+                }
+
+            elif item.image_path:
+                vector = self._embed_image(item.image_path)
+                payload = {
+                    "content_type": "image",
+                    **metadata,
+                    "image_path": item.image_path,
+                }
+
+            else:
+                raise ValueError(
+                    "IngestionItem must contain either content or image_path"
+                )
+
+            # Create a point in Qdrant
             point_id = upsert_memory(
                 collection=RAG_DOCUMENTS,
-                vector=embedding,
-                payload={
-                    "content_preview": item.content[:200],
-                    **item.metadata,
-                },
+                vector=vector,
+                payload=payload,
             )
+
             point_ids.append(point_id)
 
         return point_ids
 
-    def _embed(self, text: str) -> List[float]:
+    def _embed_text(self, text: str) -> List[float]:
         # Generate embedding for a text input.
         vector = self.model.encode(text, normalize_embeddings=True)
         return vector.tolist()
