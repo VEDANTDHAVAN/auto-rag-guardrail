@@ -22,6 +22,7 @@ from PIL import Image
 from sentence_transformers import SentenceTransformer
 from transformers import CLIPModel, CLIPProcessor
 
+from app.ingestion.pdf_parser import parse_pdf
 from app.qdrant.collections import RAG_DOCUMENTS
 from app.qdrant.memory_ops import upsert_memory
 
@@ -101,6 +102,41 @@ class IngestionAgent:
                 )
 
             # Create a point in Qdrant
+            point_id = upsert_memory(
+                collection=RAG_DOCUMENTS,
+                vector=vector,
+                payload=payload,
+            )
+
+            point_ids.append(point_id)
+
+        return point_ids
+
+    def ingest_pdf(
+        self,
+        pdf_path: str,
+        base_metadata: Dict[str, Any],
+    ) -> List[str]:
+        """
+        Ingest a PDF using layout-aware block extraction.
+        Each block becomes an independent vector.
+        """
+        point_ids: List[str] = []
+
+        blocks = parse_pdf(pdf_path)
+
+        for block in blocks:
+            vector = self._embed_text(block["text"])
+
+            payload = {
+                "content_type": "pdf",
+                "source_file": pdf_path,
+                "page": block["page"],
+                "block_index": block["block_index"],
+                "content_preview": block["text"][:200],
+                **base_metadata,
+            }
+
             point_id = upsert_memory(
                 collection=RAG_DOCUMENTS,
                 vector=vector,
