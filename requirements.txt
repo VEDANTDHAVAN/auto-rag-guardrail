@@ -1,9 +1,38 @@
+# Core ML & Embeddings
+sentence-transformers
+torch
+numpy
+
+# Image Embeddings (CLIP)
+Pillow
+transformers
+
+# Audio Processing
+openai-whisper
+ffmpeg-python
+
+# PDF Parsing (layout-aware)
+pypdf
+pymupdf
+pdfminer.six
+
+# Vector DB (Qdrant)
+qdrant-client
+
+# FastAPI Backend (for frontend ingestion)
 fastapi
 uvicorn
-pydantic
-qdrant-client
-sentence-transformers
-numpy
-scikit-learn
+python-multipart
+
+# General NLP / Utilities
+tqdm
 python-dotenv
+requests
+
+# Optional: For audio spectrograms or waveform ops
+librosa
+
+# Optional: For structured logging
 loguru
+
+streamlit
