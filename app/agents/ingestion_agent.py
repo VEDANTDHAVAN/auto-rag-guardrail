@@ -2,7 +2,7 @@
 Ingestion Agent
 
 Responsibilities:
-    - Ingestion raw knowledge sources (documents, code, transcripts, etc.)
+    - Ingestion raw knowledge sources (documents, code, transcripts, pdfs, audio, images, etc.)
     - Convert content into embeddings
     - Persist embeddings into Qdrant via memory_ops
 
@@ -22,6 +22,7 @@ from PIL import Image
 from sentence_transformers import SentenceTransformer
 from transformers import CLIPModel, CLIPProcessor
 
+from app.ingestion.audio_parser import parse_audio
 from app.ingestion.pdf_parser import parse_pdf
 from app.qdrant.collections import RAG_DOCUMENTS
 from app.qdrant.memory_ops import upsert_memory
@@ -71,6 +72,40 @@ class IngestionAgent:
         projected = projected / projected.norm(dim=-1, keepdim=True)
 
         return projected.squeeze(0).tolist()
+
+    def ingest_audio(
+        self,
+        audio_path: str,
+        base_metadata: Dict[str, Any],
+    ) -> List[str]:
+        """
+        Ingest audio via speech-to-text + embeddings.
+        """
+        point_ids: List[str] = []
+
+        segments = parse_audio(audio_path)
+
+        for idx, seg in enumerate(segments):
+            vector = self._embed_text(seg["text"])
+
+            payload = {
+                "content_type": "audio",
+                "source_file": audio_path,
+                "segment_index": idx,
+                "start_time": seg["start"],
+                "end_time": seg["end"],
+                "content_preview": seg["text"][:200],
+                **base_metadata,
+            }
+
+            point_id = upsert_memory(
+                collection=RAG_DOCUMENTS,
+                vector=vector,
+                payload=payload,
+            )
+            point_ids.append(point_id)
+
+        return point_ids
 
     def ingest(self, items: List[IngestionItem]) -> List[str]:
         # Ingest a list of items into long-term memory.
