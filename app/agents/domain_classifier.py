@@ -30,7 +30,7 @@ class DomainClassifier:
         self,
         top_k: int = 5,
         model_name: str = "all-mpnet-base-v2",
-        min_confidence: float = 0.55,  # below this, fallback to "general"
+        min_confidence: float = 0.4,  # below this, fallback to "general"
     ):
         self.model = SentenceTransformer(model_name)
         self.client = get_qdrant_client()

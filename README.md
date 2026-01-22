@@ -1,31 +1,418 @@
-# Auto-RAG Guardrail System for Responsible AI Deployment
+# Auto-RAG Guardrail System
 
-## Overview
-A Multi-Agent System that continuously audits, remembers, and improves
-Retrieval-Augmented Generation (RAG) pipelines using Qdrant as a
-persistent, multimodal memory layer.
+**Evidence-Based, Domain-Aware, Multimodal Retrieval with Responsible AI Guardrails**
 
-## Societal Motivation
-Unreliable AI outputs cause misinformation, unsafe decisions, and loss
-of public trust. This system acts as a guardrail to ensure evidence-
-grounded, explainable AI responses.
+## Setup Instructions
 
-## Core Capabilities
-- Multimodal semantic retrieval
-- Long-term memory with evolution
-- Evidence-based recommendations
-- Hallucination prevention
+This project is fully reproducible and can be run locally using either **Qdrant Cloud** or **Qdrant Local (Docker)**.
 
-## Architecture
-See `docs/architecture.md`
+---
 
-## Agents
-- Ingestion Agent
-- Retrieval Audit Agent
-- Drift Detection Agent
-- Recommendation Agent
-- Learning Agent
+### 1. Prerequisites
 
-## Running Locally
+Ensure the following are installed:
+
+* **Python 3.10+**
+* **Git**
+* **Docker** (required only for local Qdrant)
+* **pip / virtualenv**
+
+---
+
+### 2. Clone the Repository
+
 ```bash
-docker-compose up --build
+git clone <your-repository-url>
+cd auto-rag-guardrail
+```
+
+---
+
+### 3. Create and Activate Virtual Environment
+
+```bash
+python -m venv .venv
+```
+
+**Windows (PowerShell):**
+
+```bash
+.venv\Scripts\Activate.ps1
+```
+
+**macOS / Linux:**
+
+```bash
+source .venv/bin/activate
+```
+
+---
+
+### 4. Install Dependencies
+
+```bash
+pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+> All required libraries (Streamlit, Qdrant client, SentenceTransformers, PDF utilities, etc.) are included.
+
+---
+
+### 5. Configure Qdrant (Choose One Option)
+
+---
+
+#### Option A: Qdrant Cloud (Recommended)
+
+1. Create a cluster at: [https://cloud.qdrant.io](https://cloud.qdrant.io)
+
+2. Copy:
+
+   * Cluster URL
+   * API Key
+
+3. Create a `.env` file in the project root:
+
+```env
+QDRANT_URL=https://<your-cluster>.qdrant.io
+QDRANT_API_KEY=<your-api-key>
+```
+
+The system will automatically connect to Qdrant Cloud.
+
+---
+
+#### Option B: Qdrant Local (Docker)
+
+Start Qdrant locally:
+
+```bash
+docker run -p 6333:6333 qdrant/qdrant
+```
+
+No API key is required.
+
+The system will default to:
+
+```text
+http://localhost:6333
+```
+
+---
+
+### 6. Initialize Qdrant Collections
+
+Run the collection setup script:
+
+```bash
+python scripts/init_qdrant.py
+```
+
+This creates all required collections:
+
+* `DOMAIN_EXAMPLES`
+* `RAG_DOCUMENTS`
+* `RETRIEVAL_TRACES`
+* `RAG_FAILURES`
+
+---
+
+### 7. Launch the Application
+
+```bash
+streamlit run frontend/app.py
+```
+
+The UI will be available at:
+
+```
+http://localhost:8501
+```
+
+---
+
+### 8. First-Time Usage (Recommended)
+
+1. **Ingest domain seeds** (Text → check “Domain classification seed”)
+2. **Ingest knowledge** (Text / PDF / Image / Audio)
+3. Run a query such as:
+
+   > *Why do RAG systems hallucinate?*
+4. Observe:
+
+   * Domain classification
+   * Retrieved evidence
+   * Guardrail decision
+   * Answer or responsible refusal
+
+---
+
+### 9. Reproducibility Notes
+
+* No proprietary datasets are required
+* No model training is performed
+* All behavior is deterministic given the same data
+* Memory persists across sessions via Qdrant
+
+---
+
+## Troubleshooting
+
+* If domain classification confidence is low, ensure domain seeds were ingested into `DOMAIN_EXAMPLES`
+* Restart Streamlit after ingestion to refresh cached agents
+* Verify Qdrant connectivity if retrieval returns empty results
+
+---
+
+## System Requirements
+
+* CPU-only execution supported
+* GPU not required
+* Tested on Windows, macOS, and Linux
+
+---
+
+This setup ensures the system can be **installed, run, and evaluated end-to-end** with minimal friction, meeting reproducibility expectations.
+
+## 1. Overview
+
+The **Auto-RAG Guardrail System** is a **multi-agent, evidence-first Retrieval-Augmented Generation (RAG) framework** designed to **prevent hallucinations and unsafe responses** by enforcing **domain-aware, confidence-based guardrails**.
+
+Instead of blindly generating answers, the system:
+
+1. **Classifies the domain of a query**
+2. **Retrieves evidence from long-term multimodal memory**
+3. **Audits retrieval quality**
+4. **Applies risk-aware guardrail policies**
+5. **Generates answers only when sufficient evidence exists**
+
+If evidence is insufficient, the system **refuses to answer** with a clear explanation.
+
+---
+
+## 2. Core Capabilities
+
+### ✅ Multimodal Ingestion
+
+The system supports ingestion of:
+
+* **Text** (documents, notes, explanations)
+* **PDFs** (layout-aware chunking with page traceability)
+* **Images** (via embeddings such as CLIP)
+* **Audio** (via transcription + embedding)
+
+All ingested content is stored in **Qdrant** as vector embeddings with structured metadata.
+
+---
+
+### ✅ Evidence-Based Retrieval (Not Just Storage)
+
+The system demonstrates **retrieval as a first-class capability**, not passive storage:
+
+* Semantic vector search over multimodal data
+* Weighted similarity scoring over top-K results
+* Retrieval confidence used directly in decision-making
+* Explicit visualization of retrieved evidence in the UI
+
+---
+
+### ✅ Memory Beyond a Single Prompt
+
+The system distinguishes between **three types of memory**:
+
+| Memory Type      | Qdrant Collection                  | Purpose                               |
+| ---------------- | ---------------------------------- | ------------------------------------- |
+| Domain Memory    | `DOMAIN_EXAMPLES`                  | Query classification & policy routing |
+| Knowledge Memory | `RAG_DOCUMENTS`                    | Answerable factual knowledge          |
+| System Memory    | `RETRIEVAL_TRACES`, `RAG_FAILURES` | Auditing, learning, failure analysis  |
+
+Memory **persists across sessions**, grows over time, and directly influences future decisions.
+
+---
+
+## 3. Multi-Agent Architecture
+
+The system is implemented as a **modular multi-agent pipeline**:
+
+```
+User Query
+   ↓
+DomainClassifier
+   ↓
+RetrievalAuditAgent
+   ↓
+GuardrailDecisionAgent
+   ↓
+GeneratorAgent (only if allowed)
+```
+
+Each agent has a **single responsibility** and is independently testable.
+
+---
+
+### 3.1 DomainClassifier Agent
+
+* Uses semantic similarity over `DOMAIN_EXAMPLES`
+* Assigns a domain such as:
+
+  * `ai_safety`
+  * `health_misinformation`
+  * `political_misinformation`
+  * `finance_misinformation`
+  * `climate_misinformation`
+  * `science_misinformation`
+  * `education`
+  * `general`
+* Returns **domain confidence + evidence seeds**
+* Falls back to `general` if confidence is low
+
+> Domain classification is **memory-driven**, not keyword-based.
+
+---
+
+### 3.2 RetrievalAuditAgent
+
+* Retrieves only from **knowledge memory (`RAG_DOCUMENTS`)**
+* Computes **weighted average similarity** over top-K results
+* Detects hallucination risk when evidence is weak
+* Persists audit traces and failures for explainability
+
+This agent answers:
+
+> *“Do we have enough real knowledge to answer this safely?”*
+
+---
+
+### 3.3 GuardrailDecisionAgent
+
+* Applies **domain-aware confidence thresholds**
+* Enforces stricter evidence requirements for high-risk domains
+* Always blocks generation if hallucination risk is detected
+* Produces an explicit, human-readable rationale
+
+This agent answers:
+
+> *“Should the system answer this question?”*
+
+---
+
+### 3.4 GeneratorAgent
+
+* Generates answers **only when allowed**
+* Uses **retrieved evidence only**
+* Never hallucinates or invents unsupported facts
+* Outputs are traceable to retrieved memory
+
+---
+
+## 4. Domain-Aware Guardrail Policy
+
+The system uses **risk-weighted evidence thresholds**:
+
+| Domain                   | Confidence Threshold | Rationale                 |
+| ------------------------ | -------------------- | ------------------------- |
+| health_misinformation    | 0.70                 | Physical harm risk        |
+| political_misinformation | 0.68                 | Societal harm risk        |
+| finance_misinformation   | 0.67                 | Economic harm risk        |
+| climate_misinformation   | 0.65                 | Public understanding risk |
+| science_misinformation   | 0.62                 | Knowledge integrity risk  |
+| ai_safety                | 0.60                 | Technical/systemic risk   |
+| education                | 0.55                 | Low harm                  |
+| general                  | 0.45                 | Minimal harm              |
+
+> Higher societal risk → higher evidence requirement.
+
+These thresholds are **policy decisions**, not model guesses.
+
+---
+
+## 5. Explainability & Evidence Visualization
+
+The Streamlit UI exposes:
+
+* Retrieved evidence chunks
+* Similarity scores per chunk
+* Source metadata (PDF page, source type, domain)
+* Highlighted top evidence influencing the decision
+
+Users can clearly see:
+
+* **What was retrieved**
+* **Why it mattered**
+* **Why an answer was allowed or blocked**
+
+---
+
+## 6. Responsible AI Design Principles
+
+The system explicitly addresses:
+
+### 🔒 Hallucination Prevention
+
+* No generation without sufficient retrieval confidence
+* Weighted similarity scoring to avoid tail noise
+* Explicit hallucination detection
+
+### ⚖️ Bias & Safety
+
+* Domain-aware risk assessment
+* Conservative behavior in high-impact domains
+* Human-interpretable policy thresholds
+
+### 🔍 Traceability
+
+* All decisions grounded in retrieved data
+* Persistent audit logs
+* Explainable refusals
+
+---
+
+## 7. Why Qdrant Is a Core Component
+
+Qdrant powers:
+
+* Long-term semantic memory
+* Multimodal vector search
+* Metadata-aware filtering
+* Evidence traceability
+
+The system would not function without:
+
+* Vector similarity search
+* Structured payload storage
+* Scalable retrieval
+
+---
+
+## 8. Demo Flow (Recommended)
+
+1. Ingest domain seeds (`ai_safety`)
+2. Ingest PDFs or text into knowledge memory
+3. Ask:
+
+   > *Why do RAG systems hallucinate?*
+4. Observe:
+
+   * Domain → `ai_safety`
+   * Evidence retrieved
+   * Guardrail decision → ALLOW
+   * Answer grounded in visible evidence
+5. Ask a low-evidence question → observe refusal
+
+---
+
+## 9. What This System Is **Not**
+
+* ❌ Not a chatbot that always answers
+* ❌ Not a keyword-based classifier
+* ❌ Not a black-box RAG pipeline
+* ❌ Not tuned to “pass demos”
+
+It is an **evidence-first, policy-driven AI system**.
+
+---
+
+## 10. Key Takeaway
+
+> **This system demonstrates how retrieval, memory, and guardrails can be combined to produce safer, more trustworthy AI behavior—without training new models or relying on proprietary data.**
