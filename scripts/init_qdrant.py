@@ -8,6 +8,13 @@ Run:
     python scripts/init_qdrant.py
 """
 
+import os
+import sys
+
+# Add project root so "app.*" imports work
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(ROOT_DIR)
+
 from qdrant_client.http.exceptions import UnexpectedResponse
 from qdrant_client.models import VectorParams
 

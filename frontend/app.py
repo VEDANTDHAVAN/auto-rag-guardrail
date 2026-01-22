@@ -1,15 +1,20 @@
-import streamlit as st
-import tempfile
 import os
 import sys
+import tempfile
+
+import streamlit as st
+
+os.environ["ACCELERATE_DISABLE_RICH"] = "1"
+os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
+from app.agents.domain_classifier import DomainClassifier
+from app.agents.guardrail_decision_agent import GuardrailDecisionAgent
 from app.agents.ingestion_agent import IngestionAgent, IngestionItem
 from app.agents.retrieval_audit_agent import RetrievalAuditAgent
-from app.agents.guardrail_decision_agent import GuardrailDecisionAgent
 
 # --------------------------------------------------
 # App setup
@@ -23,9 +28,23 @@ st.set_page_config(
 st.title("Auto-RAG Guardrail System")
 st.caption("Multimodal ingestion with evidence-based guardrails")
 
-ingestion_agent = IngestionAgent()
-audit_agent = RetrievalAuditAgent()
-decision_agent = GuardrailDecisionAgent()
+
+@st.cache_resource
+def load_agents():
+    return {
+        "ingestion": IngestionAgent(),
+        "audit": RetrievalAuditAgent(),
+        "decision": GuardrailDecisionAgent(),
+        "domain": DomainClassifier(),
+    }
+
+
+agents = load_agents()
+
+ingestion_agent = agents["ingestion"]
+audit_agent = agents["audit"]
+decision_agent = agents["decision"]
+domain_classifier = agents["domain"]
 
 # --------------------------------------------------
 # Sidebar: Ingestion
@@ -118,14 +137,52 @@ query = st.text_input(
 )
 
 if st.button("Run Guardrail Check") and query.strip():
+    with st.expander("Supported Domains & Risk Levels"):
+        st.markdown("""
+        - **Health misinformation** (very high risk)
+        - **Political misinformation** (very high risk)
+        - **Finance misinformation** (high risk)
+        - **Climate misinformation** (medium risk)
+        - **Science misinformation** (medium risk)
+        - **AI safety** (medium risk)
+        - **Education** (low risk)
+        - **General** (fallback)
+        """)
+
+    with st.spinner("Classifying query domain..."):
+        domain_result = domain_classifier.classify(query)
+
     with st.spinner("Auditing retrieval quality..."):
         audit_result = audit_agent.audit(query)
         decision = decision_agent.decide(audit_result)
 
+    st.markdown("### 🧭 Domain Classification")
+
+    col_d1, col_d2 = st.columns(2)
+
+    with col_d1:
+        st.metric(
+            label="Predicted Domain",
+            value=domain_result.domain,
+        )
+
+    with col_d2:
+        st.metric(
+            label="Domain Confidence",
+            value=f"{domain_result.confidence:.3f}",
+        )
+
+    if domain_result.evidence:
+        with st.expander("Domain Evidence (Seed Matches)"):
+            for ev in domain_result.evidence:
+                st.write(f"- **Score:** {ev['score']:.3f} — {ev['seed_text']}")
+
+    st.markdown("---")
+    st.markdown("### 🔍 Retrieval Audit")
+
     col1, col2 = st.columns(2)
 
     with col1:
-        st.subheader("Retrieval Audit")
         st.metric(
             label="Average Similarity Score",
             value=f"{audit_result.avg_similarity:.3f}",
@@ -134,7 +191,7 @@ if st.button("Run Guardrail Check") and query.strip():
         st.write("Retrieved Items:", len(audit_result.retrieved_payloads))
 
     with col2:
-        st.subheader("Guardrail Decision")
+        st.markdown("### 🛡️ Guardrail Decision")
         if decision.decision == "ALLOW":
             st.success("✅ Generation Allowed")
         else:
@@ -148,6 +205,4 @@ if st.button("Run Guardrail Check") and query.strip():
 # --------------------------------------------------
 
 st.markdown("---")
-st.caption(
-    "This system refuses to generate responses without sufficient evidence."
-)
+st.caption("This system refuses to generate responses without sufficient evidence.")

@@ -43,7 +43,10 @@ class RetrievalAuditAgent:
         embedding_model_name: str = "all-mpnet-base-v2",
         similarity_threshold: float = 0.55,
     ):
-        self.model = SentenceTransformer(embedding_model_name)
+        self.model = SentenceTransformer(
+            embedding_model_name,
+            device="cpu",
+        )
         self.similarity_threshold = similarity_threshold
         self.top_k = top_k
         self.client = get_qdrant_client()

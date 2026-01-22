@@ -1,0 +1,58 @@
+{
+  "health": [
+    "Claim that vaccines contain microchips used for government tracking",
+    "Misinformation stating that herbal mixtures can cure cancer instantly",
+    "Rumor that antibiotics can cure viral infections like COVID-19",
+    "This domain covers public health, diseases, medical interventions and healthcare misinformation",
+    "General category for claims impacting medical safety and health decisions"
+  ],
+  "politics_elections": [
+    "False claim that voting machines are remotely hacked to change results",
+    "Rumor that a political candidate is secretly disqualified and votes will be deleted",
+    "Misinformation stating that ballots can be printed at home and counted",
+    "This domain relates to elections, voting processes, political narratives and governance legitimacy",
+    "General category covering political influence operations and election integrity claims"
+  ],
+  "finance_scams": [
+    "Investment scam claiming guaranteed returns of 30% every week",
+    "Fake cryptocurrency project promising instant doubling of money",
+    "Fraudulent message stating your bank account will be closed unless you verify details via a suspicious link",
+    "This domain concerns financial safety, fraud, investments, and consumer protection",
+    "General category related to scams, Ponzi schemes, and deceptive financial operations"
+  ],
+  "cyber_safety": [
+    "False warning that turning off your phone overnight will permanently erase all data",
+    "Rumor that a random phone call can instantly hack your device",
+    "Claim that antivirus apps secretly steal passwords",
+    "This domain involves digital hygiene, online safety, cybersecurity threats, and misinformation about technology risks",
+    "General category covering safe online practices and cyber risk awareness"
+  ],
+  "climate_misinfo": [
+    "Rumor that climate change is a hoax created for political control",
+    "Claim that volcanic eruptions emit more CO2 than all human activities combined",
+    "False claim that wind turbines increase global temperatures",
+    "This domain covers environmental science, climate change, sustainability and ecological misinformation",
+    "General category relating to environmental risk, emission data, and climate science literacy"
+  ],
+  "deepfake_media": [
+    "Misleading AI-generated video showing a celebrity endorsing a scam",
+    "Deepfake audio impersonating a government official requesting urgent money transfer",
+    "False claim that a viral AI-manipulated image is real historical evidence",
+    "This domain concerns synthetic media, AI-generated misinformation and manipulated digital assets",
+    "General coverage of deepfakes, media forensics, and authenticity verification"
+  ],
+  "governance": [
+    "Rumor that all tax records will be wiped next year as part of a secret policy",
+    "False claim that local law enforcement is shutting down all schools permanently",
+    "Claim that water supply will be cut every weekend due to new hidden rules",
+    "This domain includes public administration, policies, civic operations and governance-related misinformation",
+    "General category for regulatory, civic, and institutional misinformation"
+  ],
+  "general": [
+    "Generic rumor that a celebrity has died without any source",
+    "False viral chain message warning that free chocolates contain lethal chemicals",
+    "Clickbait claim that a random planet will collide with Earth next week",
+    "This domain captures all misinformation that does not fit into specialized categories",
+    "General coverage for broad hoaxes, rumors, and unverifiable claims"
+  ]
+}

@@ -46,7 +46,10 @@ class IngestionAgent:
         embedding_model_name: str = "all-mpnet-base-v2",
     ):
         # Text embedding model (768-dim)
-        self.model = SentenceTransformer(embedding_model_name)
+        self.model = SentenceTransformer(
+            embedding_model_name,
+            device="cpu",
+        )
         # Image embedding model (CLIP -> projected to 768)
         self.clip_model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32")
         self.clip_processor = CLIPProcessor.from_pretrained(

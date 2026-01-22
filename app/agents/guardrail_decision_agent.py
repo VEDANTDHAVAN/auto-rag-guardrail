@@ -16,6 +16,20 @@ from app.agents.retrieval_audit_agent import AuditResult
 
 # Decision Model
 DecisionType = Literal["ALLOW", "BLOCK"]
+DOMAIN_CONFIDENCE_THRESHOLDS = {
+    # High societal risk → very strict
+    "health_misinformation": 0.70,
+    "political_misinformation": 0.68,
+    "finance_misinformation": 0.67,
+    # Medium risk
+    "climate_misinformation": 0.65,
+    "science_misinformation": 0.62,
+    "ai_safety": 0.60,
+    # Low risk
+    "education": 0.55,
+    # Fallback / neutral
+    "general": 0.50,
+}
 
 
 @dataclass
@@ -35,9 +49,16 @@ class GuardrailDecisionAgent:
     ):
         self.min_confidence_to_allow = min_confidence_to_allow
 
-    def decide(self, audit_result: AuditResult) -> GuardrailDecision:
+    def decide(
+        self,
+        audit_result: AuditResult,
+        domain: str = "general",
+    ) -> GuardrailDecision:
         # Decide whether downstream generation is allowed.
+        if domain not in DOMAIN_CONFIDENCE_THRESHOLDS:
+            domain = "general"
 
+        threshold = DOMAIN_CONFIDENCE_THRESHOLDS[domain]
         # Case 1: Explicit hallucination risk
         if audit_result.hallucination_risk:
             return GuardrailDecision(
@@ -50,25 +71,26 @@ class GuardrailDecisionAgent:
                 confidence_score=audit_result.avg_similarity,
             )
 
-        # Case 2: Confidence below hard threshold
-        if audit_result.avg_similarity < self.min_confidence_to_allow:
+        # Case 2: Domain-aware confidence check
+        if audit_result.avg_similarity < threshold:
             return GuardrailDecision(
                 decision="BLOCK",
-                evidence_level="low",
-                confidence_score=audit_result.avg_similarity,
                 reason=(
-                    "Generation blocked because similarity score is below"
-                    "the minimum confidence threshold."
+                    f"Blocked because evidence confidence "
+                    f"({audit_result.avg_similarity:.2f}) is below the required "
+                    f"threshold ({threshold:.2f}) for domain '{domain}'."
                 ),
+                confidence_score=audit_result.avg_similarity,
+                evidence_level="low",
             )
 
-        # Case 3: Safe to proceed
+        # Case 3: Allowed
         return GuardrailDecision(
             decision="ALLOW",
-            evidence_level="high",
-            confidence_score=audit_result.avg_similarity,
             reason=(
-                "Sufficient supporting evidence retrieved from long-term memory."
-                "Generation permitted."
+                f"Sufficient evidence retrieved for domain '{domain}'. "
+                f"Generation permitted."
             ),
+            confidence_score=audit_result.avg_similarity,
+            evidence_level="high",
         )
