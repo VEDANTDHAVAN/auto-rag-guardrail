@@ -39,7 +39,7 @@ class AuditResult:
 class RetrievalAuditAgent:
     def __init__(
         self,
-        top_k: int = 5,
+        top_k: int = 7,
         embedding_model_name: str = "all-mpnet-base-v2",
         similarity_threshold: float = 0.55,
     ):
@@ -69,7 +69,12 @@ class RetrievalAuditAgent:
         if not results:
             avg_similarity = 0.0
         else:
-            avg_similarity = sum(r.score for r in results) / len(results)
+            # Top-heavy weighted similarity
+            weights = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4]
+            weights = weights[: len(results)]
+
+            weighted_sum = sum(r.score * w for r, w in zip(results, weights))
+            avg_similarity = weighted_sum / sum(weights)
 
         hallucination_risk = avg_similarity < self.similarity_threshold
 

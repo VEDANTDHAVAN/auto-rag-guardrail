@@ -28,7 +28,7 @@ DOMAIN_CONFIDENCE_THRESHOLDS = {
     # Low risk
     "education": 0.55,
     # Fallback / neutral
-    "general": 0.50,
+    "general": 0.45,
 }
 
 

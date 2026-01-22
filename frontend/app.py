@@ -12,6 +12,7 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from app.agents.domain_classifier import DomainClassifier
+from app.agents.generator_agent import GeneratorAgent
 from app.agents.guardrail_decision_agent import GuardrailDecisionAgent
 from app.agents.ingestion_agent import IngestionAgent, IngestionItem
 from app.agents.retrieval_audit_agent import RetrievalAuditAgent
@@ -36,6 +37,7 @@ def load_agents():
         "audit": RetrievalAuditAgent(),
         "decision": GuardrailDecisionAgent(),
         "domain": DomainClassifier(),
+        "generator": GeneratorAgent(),
     }
 
 
@@ -45,7 +47,7 @@ ingestion_agent = agents["ingestion"]
 audit_agent = agents["audit"]
 decision_agent = agents["decision"]
 domain_classifier = agents["domain"]
-
+generator_agent = agents["generator"]
 # --------------------------------------------------
 # Sidebar: Ingestion
 # --------------------------------------------------
@@ -79,12 +81,22 @@ if upload_type == "Text":
         height=200,
     )
 
+    is_domain_seed = st.sidebar.checkbox(
+        "This is a domain classification seed",
+        value=False,
+    )
+
     if st.sidebar.button("Ingest Text") and text_input.strip():
         item = IngestionItem(
             content=text_input,
             metadata=base_metadata,
         )
-        ids = ingestion_agent.ingest([item])
+
+        if is_domain_seed:
+            ids = ingestion_agent.ingest_domain_seeds([item])
+        else:
+            ids = ingestion_agent.ingest([item])
+
         st.sidebar.success(f"Ingested text (ID: {ids[0]})")
 
 # ---- File-based Ingestion ----
@@ -94,6 +106,11 @@ else:
         type=["pdf", "png", "jpg", "jpeg", "wav", "mp3", "m4a"],
     )
 
+    is_domain_seed = st.sidebar.checkbox(
+        "Use PDF for domain classification (DOMAIN_EXAMPLES)",
+        value=False,
+    )
+
     if uploaded_file and st.sidebar.button("Ingest File"):
         with tempfile.NamedTemporaryFile(delete=False) as tmp:
             tmp.write(uploaded_file.read())
@@ -101,11 +118,20 @@ else:
 
         try:
             if upload_type == "PDF":
-                ids = ingestion_agent.ingest_pdf(
-                    pdf_path=tmp_path,
-                    base_metadata=base_metadata,
-                )
-                st.sidebar.success(f"Ingested {len(ids)} PDF blocks")
+                if is_domain_seed:
+                    ids = ingestion_agent.ingest_domain_pdf_seeds(
+                        pdf_path=tmp_path,
+                        domain=metadata_domain,
+                    )
+                    st.sidebar.success(
+                        f"Ingested {len(ids)} PDF blocks into DOMAIN_EXAMPLES"
+                    )
+                else:
+                    ids = ingestion_agent.ingest_pdf(
+                        pdf_path=tmp_path,
+                        base_metadata=base_metadata,
+                    )
+                    st.sidebar.success(f"Ingested {len(ids)} PDF blocks")
 
             elif upload_type == "Image":
                 item = IngestionItem(
@@ -154,7 +180,10 @@ if st.button("Run Guardrail Check") and query.strip():
 
     with st.spinner("Auditing retrieval quality..."):
         audit_result = audit_agent.audit(query)
-        decision = decision_agent.decide(audit_result)
+        decision = decision_agent.decide(
+            audit_result,
+            domain=domain_result.domain,
+        )
 
     st.markdown("### 🧭 Domain Classification")
 
@@ -199,6 +228,58 @@ if st.button("Run Guardrail Check") and query.strip():
 
         st.write("Reason:", decision.reason)
         st.write("Evidence Level:", decision.evidence_level)
+
+    st.markdown("### 📚 Retrieved Evidence")
+
+    if audit_result.retrieved_payloads:
+        sorted_evidence = sorted(
+            audit_result.retrieved_payloads,
+            key=lambda x: x["score"],
+            reverse=True,
+        )
+
+        for idx, item in enumerate(sorted_evidence, start=1):
+            score = item["score"]
+            payload = item["payload"]
+
+            title = (
+                f"⭐ Top Evidence — Similarity: {score:.3f}"
+                if idx == 1
+                else f"Evidence #{idx} — Similarity: {score:.3f}"
+            )
+            with st.expander(title):
+                # Core content
+                if "content_preview" in payload:
+                    st.markdown("**Content Preview:**")
+                    st.write(payload["content_preview"])
+
+                if "seed_text" in payload:
+                    st.markdown("**Seed Text:**")
+                    st.write(payload["seed_text"])
+
+                # Metadata
+                st.markdown("**Metadata:**")
+                meta = {
+                    k: v
+                    for k, v in payload.items()
+                    if k not in ["content_preview", "seed_text"]
+                }
+                st.json(meta)
+    else:
+        st.info("No evidence retrieved from long-term memory.")
+
+    if decision.decision == "ALLOW":
+        answer = generator_agent.generate(
+            query=query,
+            retrieved_payloads=audit_result.retrieved_payloads,
+        )
+
+        st.subheader("📘 Answer (Evidence-Grounded)")
+        st.write(answer)
+    else:
+        st.warning(
+            "The system cannot answer this question due to insufficient evidence."
+        )
 
 # --------------------------------------------------
 # Footer

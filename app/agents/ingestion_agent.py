@@ -24,7 +24,7 @@ from transformers import CLIPModel, CLIPProcessor
 
 from app.ingestion.audio_parser import parse_audio
 from app.ingestion.pdf_parser import parse_pdf
-from app.qdrant.collections import RAG_DOCUMENTS
+from app.qdrant.collections import DOMAIN_EXAMPLES, RAG_DOCUMENTS
 from app.qdrant.memory_ops import upsert_memory
 
 
@@ -179,6 +179,62 @@ class IngestionAgent:
                 collection=RAG_DOCUMENTS,
                 vector=vector,
                 payload=payload,
+            )
+
+            point_ids.append(point_id)
+
+        return point_ids
+
+    def ingest_domain_seeds(self, items: List[IngestionItem]) -> List[str]:
+        point_ids = []
+
+        for item in items:
+            embedding = self._embed_text(item.content)
+
+            point_id = upsert_memory(
+                collection=DOMAIN_EXAMPLES,
+                vector=embedding,
+                payload={
+                    "seed_text": item.content,
+                    "domain": item.metadata.get("domain", "general"),
+                    "source": "domain_seed",
+                },
+            )
+            point_ids.append(point_id)
+
+        return point_ids
+
+    def ingest_domain_pdf_seeds(
+        self,
+        pdf_path: str,
+        domain: str,
+        max_blocks: int = 5,
+    ) -> list[str]:
+        """
+        Extract short, representative text blocks from a PDF
+        and store them as domain classification seeds.
+        """
+        from app.utils.pdf_utils import extract_pdf_blocks
+
+        blocks = extract_pdf_blocks(pdf_path)
+        point_ids = []
+
+        for block in blocks[:max_blocks]:
+            text = block["text"].strip()
+            if len(text) < 50:
+                continue
+
+            embedding = self._embed_text(text)
+
+            point_id = upsert_memory(
+                collection=DOMAIN_EXAMPLES,
+                vector=embedding,
+                payload={
+                    "seed_text": text[:300],
+                    "domain": domain,
+                    "source": "domain_pdf_seed",
+                    "page": block.get("page"),
+                },
             )
 
             point_ids.append(point_id)
