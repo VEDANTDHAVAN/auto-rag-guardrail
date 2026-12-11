@@ -1,45 +1,31 @@
-"""
-Layout-aware PDF parser using PyMuPDF.
-Extracts text blocks with page-level metadata.
-"""
+"""Structure-aware PDF parsing with recursive chunking and metadata."""
 
 from typing import Dict, List
 
-import fitz  # PyMuPDF
+from app.chunking import parse_pdf_chunks
 
 
 def parse_pdf(
     pdf_path: str,
     min_text_length: int = 40,
+    chunk_size_tokens: int = 800,
+    overlap_tokens: int = 120,
 ) -> List[Dict]:
-    """
-    Parse a PDF into layout-aware text blocks.
-
-    Returns a list of dicts:
+    """Return recursive chunks with page, heading, source, and chunk metadata."""
+    chunks = parse_pdf_chunks(
+        pdf_path,
+        chunk_size_tokens=chunk_size_tokens,
+        overlap_tokens=overlap_tokens,
+        min_text_length=min_text_length,
+    )
+    return [
         {
-         "text": str,
-         "page": int,
-         "block_index": int,
+            "text": chunk.text,
+            "page": chunk.page,
+            "block_index": chunk_index,
+            "section_heading": chunk.section_heading,
+            "chunk_id": chunk.chunk_id,
+            "source_file": chunk.source_file,
         }
-    """
-    doc = fitz.open(pdf_path)
-    blocks = []
-
-    for page_index, page in enumerate(doc):
-        page_blocks = page.get_text("blocks")
-
-        for block_index, block in enumerate(page_blocks):
-            text = block[4].strip()
-
-            if len(text) < min_text_length:
-                continue
-
-            blocks.append(
-                {
-                    "text": text,
-                    "page": page_index + 1,
-                    "block_index": block_index,
-                }
-            )
-
-        return blocks
+        for chunk_index, chunk in enumerate(chunks)
+    ]

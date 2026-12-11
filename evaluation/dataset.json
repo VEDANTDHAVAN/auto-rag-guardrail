@@ -1,0 +1,5 @@
+[
+  {"id":"rag-hallucination","question":"Why do RAG systems hallucinate?","expected_sources":["rag_halucination.pdf"],"expected_passages":["retrieval confidence"],"k":10},
+  {"id":"qdrant-purpose","question":"What is Qdrant used for in this system?","expected_sources":["qdrant.pdf"],"expected_passages":["vector"],"k":10},
+  {"id":"comparison-example","question":"Compare rag_halucination and qdrant in terms of retrieval role","expected_sources":["rag_halucination.pdf","qdrant.pdf"],"expected_passages":["retrieval","vector"],"k":10}
+]

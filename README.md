@@ -416,3 +416,47 @@ It is an **evidence-first, policy-driven AI system**.
 ## 10. Key Takeaway
 
 > **This system demonstrates how retrieval, memory, and guardrails can be combined to produce safer, more trustworthy AI behavior—without training new models or relying on proprietary data.**
+
+## Implemented Retrieval and Guardrail Pipeline
+
+### Chunking
+
+PDF text is first parsed by page with PyMuPDF, headings are detected from layout/text patterns, and then recursively split using paragraph, line, sentence, and space boundaries. The defaults are **800 tokens per chunk with 120-token overlap**. These defaults keep approximately 800–1000 words of local context without making dense embeddings too noisy, while overlap retains one boundary sentence/paragraph of continuity. Override them with `CHUNK_SIZE_TOKENS` and `CHUNK_OVERLAP_TOKENS`.
+
+Every PDF chunk stores `source_file`, `page`, `section_heading`, `chunk_id`, `text`, and base ingestion metadata.
+
+### Hybrid search, reranking, and failure handling
+
+- Dense retrieval uses the configured open-source SentenceTransformers model.
+- BM25 provides keyword/lexical ranking and reciprocal-rank fusion combines it with dense ranking.
+- Optional cross-encoder reranking uses `RERANKER_MODEL`; retrieval falls back to fused ranking if the model is unavailable.
+- Query decomposition detects comparison/multi-document questions and retrieves per sub-query/document group.
+- Retrieval results are deduplicated by chunk ID or source/page/text fingerprint.
+- Answers include source-file/page citations and groundedness checks. Unsupported claims return an explicit insufficient-evidence response instead of fabricated facts.
+
+### Multi-document comparison
+
+For 50-PDF comparisons, the pipeline extracts entity names, runs per-entity/per-document retrieval with metadata filters, fuses and reranks evidence, and builds an evidence table. Values are normalized and missing entity/attribute evidence is reported explicitly.
+
+### Evaluation
+
+The fixed offline dataset is at `evaluation/dataset.json`. Run:
+
+```bash
+python scripts/run_evaluation.py --dataset evaluation/dataset.json --output evaluation/report.json
+python -m pytest -q
+```
+
+The report contains Hit Rate@K, MRR, Precision@K, dataset size, timestamp, and failure-category placeholders. Baselines must be interpreted against the actual live Qdrant corpus: the included offline runner is a deterministic smoke-evaluation fallback and does not claim live retrieval quality.
+
+### APIs and demo
+
+Run the API with `uvicorn app.api:app --reload` and the demo with `streamlit run frontend/app.py`.
+
+### Remaining limitations
+
+- Live reranking downloads the configured cross-encoder only when SentenceTransformers is available.
+- The `cross_encoder` fallback intentionally leaves ranking unchanged if the model cannot be downloaded.
+- Extraction of entity names is conservative and should be improved with an NER/LLM service for production document sets.
+- A live LLM is not bundled; `SimpleLLM` remains a deterministic grounded demo generator.
+

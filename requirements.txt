@@ -36,3 +36,10 @@ librosa
 loguru
 
 streamlit
+
+# APIs and testing
+pydantic
+python-multipart
+pytest
+httpx
+rank-bm25
