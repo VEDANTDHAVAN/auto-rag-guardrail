@@ -14,7 +14,21 @@ from app.llms.simple_llm import SimpleLLM
 
 class GeneratorAgent:
     def __init__(self, llm_client=None):
-        self.llm = llm_client or SimpleLLM()  # OpenAI, Gemini, local LLM, etc.
+        if llm_client is not None:
+            self.llm = llm_client
+            self.provider_name = "custom"
+            self.provider_warning = None
+        else:
+            from app.llms.provider_factory import create_llm
+            try:
+                self.llm, self.provider_name, self.provider_warning = create_llm()
+            except Exception as exc:
+                self.llm = SimpleLLM()
+                self.provider_name = "simple"
+                self.provider_warning = f"Invalid/failed LLM configuration: {exc.__class__.__name__}"
+
+        from app.health import health
+        health.set_component("llm", "ready" if self.provider_name == "simple" else "configured", f"LLM provider: {self.provider_name}")
 
     def generate(
         self,
@@ -51,12 +65,31 @@ class GeneratorAgent:
         Answer:
         """
 
-        answer = self.llm.generate(prompt)
+        try:
+            answer = self.llm.generate(prompt)
+        except Exception as exc:
+            import logging
+            import os
+            logger = logging.getLogger("auto_rag.llm")
+            logger.warning("LLM request failed provider=%s error=%s", self.provider_name, exc.__class__.__name__)
+            fallback = os.getenv("LLM_FALLBACK_TO_SIMPLE", "true").strip().lower() in {"true", "1", "yes"}
+            if fallback and self.provider_name != "simple":
+                answer = SimpleLLM().generate(prompt)
+            else:
+                return "Insufficient evidence: the configured live LLM is unavailable."
         from app.grounding import format_cited_answer, grounded_check
 
         grounded, unsupported = grounded_check(answer, retrieved_payloads)
         if unsupported:
-            # A second retrieval pass is owned by RetrievalAuditAgent in the API pipeline.
-            # At generation time, do not fabricate: return an explicit evidence refusal.
             return "Insufficient evidence: one or more factual claims could not be grounded in retrieved context."
-        return format_cited_answer(query, retrieved_payloads)
+
+        from app.grounding import citation
+        citations = []
+        for item in retrieved_payloads:
+            source = citation(item["payload"])
+            if source not in citations:
+                citations.append(source)
+        if citations:
+            answer = answer.rstrip()
+            answer += "\n\nSources: " + "; ".join(citations)
+        return answer

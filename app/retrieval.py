@@ -109,16 +109,6 @@ def reciprocal_rank_fusion(ranks: List[List[RetrievedItem]], k: int = 60,
 
 def rerank_cross_encoder(query: str, items: List[RetrievedItem], model_name: str,
                          enabled: bool = True) -> List[RetrievedItem]:
-    if not enabled or not items:
-        return items
-    try:
-        from sentence_transformers import CrossEncoder
-        model = CrossEncoder(model_name)
-        pairs = [(query, i.payload.get("text") or i.payload.get("content_preview", "")) for i in items]
-        scores = model.predict(pairs)
-        for item, score in zip(items, scores):
-            item.score = float(score)
-        return sorted(items, key=lambda x: x.score, reverse=True)
-    except Exception:
-        # Reuse dense/BM25 order when model is unavailable; retrieval remains functional.
-        return items
+    """Backward-compatible wrapper around the lazy, failure-safe reranker."""
+    from app.reranker import Reranker
+    return Reranker(model_name=model_name, enabled=enabled).rerank(query, items)

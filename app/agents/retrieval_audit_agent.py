@@ -26,6 +26,7 @@ from app.qdrant.collections import (
     RETRIEVAL_TRACES,
 )
 from app.qdrant.memory_ops import upsert_memory
+from app.health import health, WINDOWS_MEMORY_REMEDIATION
 
 
 # Data Models
@@ -47,17 +48,9 @@ class RetrievalAuditAgent:
         embedding_model_name: str = "all-mpnet-base-v2",
         similarity_threshold: float = 0.55,
     ):
+        self.embedding_model_name = embedding_model_name
+        self.model = None
         self.model_error: str | None = None
-        try:
-            self.model = SentenceTransformer(
-                embedding_model_name,
-                device="cpu",
-            )
-            if self.model.get_sentence_embedding_dimension() != 768:
-                raise RuntimeError("Embedding dimension mismatch")
-        except Exception as exc:
-            self.model = None
-            self.model_error = str(exc)
         self.similarity_threshold = similarity_threshold
         self.top_k = top_k
         self.client = get_qdrant_client()
@@ -65,7 +58,28 @@ class RetrievalAuditAgent:
         # The model is optional at startup. If loading exhausts Windows virtual memory,
         # retrieval refuses safely instead of crashing the UI/process.
 
+    def _ensure_model(self):
+        if self.model is not None:
+            return self.model
+        if SentenceTransformer is None:
+            exc = RuntimeError("SentenceTransformer dependency unavailable")
+            self.model_error = str(exc)
+            health.set_component("embedding", "failed", f"{exc.__class__.__name__}: {WINDOWS_MEMORY_REMEDIATION}")
+            return None
+        try:
+            self.model = SentenceTransformer(self.embedding_model_name, device="cpu")
+            if self.model.get_sentence_embedding_dimension() != 768:
+                raise RuntimeError("Embedding dimension mismatch")
+            health.set_component("embedding", "ready", "SentenceTransformer initialized")
+            return self.model
+        except Exception as exc:
+            self.model = None
+            self.model_error = str(exc)
+            health.set_component("embedding", "failed", f"{exc.__class__.__name__}: {WINDOWS_MEMORY_REMEDIATION}")
+            return None
+
     def audit(self, query: str) -> AuditResult:
+        self._ensure_model()
         if self.model is None:
             result = AuditResult(
                 query=query,

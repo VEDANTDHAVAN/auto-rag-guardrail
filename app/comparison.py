@@ -7,12 +7,9 @@ def normalize_value(value: str) -> str:
 
 
 def extract_entities(query: str) -> List[str]:
-    match = re.search(r"compare\s+(.+?)\s+(?:and|versus|vs\.?)\s+(.+?)(?:\s+(?:in terms of|by|with respect to)\s+(.+))?(?:\?|$)", query, re.I)
-    if match:
-        entities = [match.group(1).strip(), match.group(2).strip()]
-        return [normalize_value(e) for e in entities if e]
-    parts = re.split(r"\b(?:and|versus|vs\.?)\b", query, flags=re.I)
-    return [normalize_value(p) for p in parts if len(p.strip()) > 2][:20]
+    """Compatibility wrapper; new code should use EntityExtractorManager."""
+    from app.entity_extraction import HeuristicEntityExtractor
+    return [row["name"] for row in HeuristicEntityExtractor().extract(query)]
 
 
 def build_evidence_table(entities: List[str], retrieved_groups: Dict[str, List[Dict]], attribute: str = "") -> Dict[str, Any]:
