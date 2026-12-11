@@ -6,6 +6,8 @@ import streamlit as st
 
 os.environ["ACCELERATE_DISABLE_RICH"] = "1"
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if ROOT_DIR not in sys.path:
@@ -208,6 +210,12 @@ if st.button("Run Guardrail Check") and query.strip():
 
     st.markdown("---")
     st.markdown("### 🔍 Retrieval Audit")
+
+    if getattr(audit_result, "model_error", None):
+        st.error(
+            "Embedding model could not be loaded. Retrieval was blocked safely. "
+            "Free virtual memory/paging-file space or set a smaller/local embedding model, then restart Streamlit."
+        )
 
     col1, col2 = st.columns(2)
 

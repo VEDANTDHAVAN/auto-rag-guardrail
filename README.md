@@ -455,6 +455,7 @@ Run the API with `uvicorn app.api:app --reload` and the demo with `streamlit run
 
 ### Remaining limitations
 
+- On Windows, an OS `1455` paging-file error is handled safely: startup continues, embedding-dependent retrieval is blocked, and the UI reports insufficient evidence. Increase virtual memory or close memory-heavy processes, then restart Streamlit. Text and image models are loaded lazily to avoid loading both at startup.
 - Live reranking downloads the configured cross-encoder only when SentenceTransformers is available.
 - The `cross_encoder` fallback intentionally leaves ranking unchanged if the model cannot be downloaded.
 - Extraction of entity names is conservative and should be improved with an NER/LLM service for production document sets.

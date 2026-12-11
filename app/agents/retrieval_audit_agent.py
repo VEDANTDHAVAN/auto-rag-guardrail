@@ -14,7 +14,10 @@ This agent does not generate answers.
 from dataclasses import dataclass
 from typing import Any, Dict, List
 
-from sentence_transformers import SentenceTransformer
+try:
+    from sentence_transformers import SentenceTransformer
+except Exception:
+    SentenceTransformer = None
 
 from app.qdrant.client import get_qdrant_client
 from app.qdrant.collections import (
@@ -33,6 +36,7 @@ class AuditResult:
     top_k: int
     hallucination_risk: bool
     retrieved_payloads: List[Dict[str, Any]]
+    model_error: str | None = None
 
 
 # Retrieval Audit Agent
@@ -43,20 +47,36 @@ class RetrievalAuditAgent:
         embedding_model_name: str = "all-mpnet-base-v2",
         similarity_threshold: float = 0.55,
     ):
-        self.model = SentenceTransformer(
-            embedding_model_name,
-            device="cpu",
-        )
+        self.model_error: str | None = None
+        try:
+            self.model = SentenceTransformer(
+                embedding_model_name,
+                device="cpu",
+            )
+            if self.model.get_sentence_embedding_dimension() != 768:
+                raise RuntimeError("Embedding dimension mismatch")
+        except Exception as exc:
+            self.model = None
+            self.model_error = str(exc)
         self.similarity_threshold = similarity_threshold
         self.top_k = top_k
         self.client = get_qdrant_client()
 
-        # Safety check
-        assert self.model.get_sentence_embedding_dimension() == 768, (
-            "Embedding dimension mismatch"
-        )
+        # The model is optional at startup. If loading exhausts Windows virtual memory,
+        # retrieval refuses safely instead of crashing the UI/process.
 
     def audit(self, query: str) -> AuditResult:
+        if self.model is None:
+            result = AuditResult(
+                query=query,
+                top_k=self.top_k,
+                avg_similarity=0.0,
+                hallucination_risk=True,
+                retrieved_payloads=[],
+                model_error=self.model_error,
+            )
+            return result
+
         query_vector = self._embed(query)
 
         results = self.client.query_points(
