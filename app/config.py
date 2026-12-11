@@ -44,6 +44,11 @@ class AppConfig:
     groq_timeout_seconds: float = 30.0
     groq_max_retries: int = 2
     entity_extractor: str = "heuristic"
+    vector_db: str = "chroma"
+    chroma_path: str = "./data/chroma"
+    qdrant_path: str = "./data/qdrant"
+    qdrant_collection: str = "documents"
+    chroma_collection: str = "documents"
 
 
 def load_config() -> tuple[AppConfig, List[str]]:
@@ -86,6 +91,31 @@ def load_config() -> tuple[AppConfig, List[str]]:
             errors.append("GROQ_API_KEY is required when LLM_PROVIDER=groq and fallback is disabled")
 
         entity_extractor = os.getenv("ENTITY_EXTRACTOR", "heuristic").strip().lower()
+        vector_db = os.getenv("VECTOR_DB", "chroma").strip().lower()
+        if vector_db not in {"chroma", "qdrant"}:
+            errors.append("Unsupported VECTOR_DB: " + vector_db)
+
+        chroma_path = os.getenv("CHROMA_PATH", "./data/chroma").strip()
+        qdrant_path = os.getenv("QDRANT_PATH", "./data/qdrant").strip()
+        if not chroma_path:
+            errors.append("CHROMA_PATH cannot be empty")
+        if not qdrant_path:
+            errors.append("QDRANT_PATH cannot be empty")
+
+        active_path = chroma_path if vector_db == "chroma" else qdrant_path
+        if vector_db == "qdrant" and os.getenv("QDRANT_URL", "").strip():
+            pass
+        elif active_path:
+            try:
+                from pathlib import Path
+                directory = Path(active_path)
+                directory.mkdir(parents=True, exist_ok=True)
+                probe = directory / ".config-write-test"
+                probe.write_text("ok", encoding="utf-8")
+                probe.unlink()
+            except Exception as exc:
+                errors.append(f"Vector storage path is not writable: {active_path} ({exc.__class__.__name__})")
+
         if entity_extractor not in {"heuristic", "llm", "llm_then_heuristic"}:
             errors.append("ENTITY_EXTRACTOR must be heuristic, llm, or llm_then_heuristic")
 
@@ -105,6 +135,11 @@ def load_config() -> tuple[AppConfig, List[str]]:
             groq_timeout_seconds=timeout,
             groq_max_retries=retries,
             entity_extractor=entity_extractor,
+            vector_db=vector_db,
+            chroma_path=chroma_path,
+            qdrant_path=qdrant_path,
+            qdrant_collection=os.getenv("QDRANT_COLLECTION", "documents"),
+            chroma_collection=os.getenv("CHROMA_COLLECTION", "documents"),
         )
         return config, errors
     except ValueError as exc:

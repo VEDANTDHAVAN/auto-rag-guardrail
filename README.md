@@ -461,6 +461,105 @@ Run the API with `uvicorn app.api:app --reload` and the demo with `streamlit run
 - Extraction of entity names is conservative and should be improved with an NER/LLM service for production document sets.
 - A live LLM is not bundled; `SimpleLLM` remains a deterministic grounded demo generator. Groq is optional and lazy.
 
+## Local vector database setup
+
+The application supports two fully local vector backends: Chroma and embedded or server-mode Qdrant. Neither backend requires a cloud account or API key in local mode.
+
+### Prerequisites
+
+- Python 3.10 or newer
+- A writable local directory
+- No cloud vector database account is required
+
+### Installation
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+### Chroma setup (recommended default)
+
+```env
+VECTOR_DB=chroma
+CHROMA_PATH=./data/chroma
+CHROMA_COLLECTION=documents
+```
+
+Chroma is persistent and local. Ingest data with the Streamlit UI or re-index PDFs:
+
+```powershell
+python scripts/reindex_vector_store.py --pdf-directory ./assets
+streamlit run frontend/app.py
+```
+
+### Embedded Qdrant setup
+
+```env
+VECTOR_DB=qdrant
+QDRANT_PATH=./data/qdrant
+QDRANT_URL=
+QDRANT_COLLECTION=documents
+```
+
+An empty `QDRANT_URL` selects embedded Qdrant storage at `QDRANT_PATH`; `QDRANT_API_KEY` is not required.
+
+```powershell
+python scripts/reindex_vector_store.py --pdf-directory ./assets
+streamlit run frontend/app.py
+```
+
+### Qdrant server setup (optional)
+
+```powershell
+docker run -p 6333:6333 qdrant/qdrant
+```
+
+```env
+VECTOR_DB=qdrant
+QDRANT_URL=http://localhost:6333
+QDRANT_API_KEY=
+QDRANT_COLLECTION=documents
+```
+
+An API key is only needed for Qdrant Cloud or a server configured to require authentication. Connection refused usually means Docker/Qdrant is not running or `QDRANT_URL` is incorrect.
+
+### Switching backends and migration
+
+Changing `VECTOR_DB` does not mix collections. Re-index or copy existing embeddings:
+
+```powershell
+# Copy embeddings/documents from Chroma to the currently selected backend
+VECTOR_DB=qdrant python scripts/reindex_vector_store.py --source-backend chroma
+
+# Re-embed PDFs when the source has no exportable store
+python scripts/reindex_vector_store.py --pdf-directory ./assets
+```
+
+Cross-platform note: `.env` values are read by the application. In PowerShell, set variables for the current process with `$env:VECTOR_DB="qdrant"` rather than the Unix `VAR=value` form.
+
+### Health and verification
+
+```powershell
+python -c "from app.vectorstores.factory import get_vector_store; import json; print(json.dumps(get_vector_store().health(), indent=2))"
+python scripts/reindex_vector_store.py --pdf-directory ./assets
+python scripts/run_evaluation.py --dataset evaluation/dataset.json --output evaluation/report.json
+python -m pytest -q
+streamlit run frontend/app.py
+uvicorn app.api:app --reload
+```
+
+FastAPI `GET /health` reports the active backend, storage path or URL, collection name, document count, and status.
+
+### Troubleshooting
+
+- Connection refused: start Qdrant or verify `QDRANT_URL`.
+- Docker unavailable: use Chroma or embedded Qdrant.
+- Permission error on Windows: choose a writable path such as `./data/chroma` or `C:/Users/<name>/rag-data/qdrant`.
+- Missing data after switching: re-index or confirm `CHROMA_PATH`/`QDRANT_PATH` and collection names.
+
 ## Production provider configuration and health
 
 ### Groq LLM

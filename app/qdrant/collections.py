@@ -13,7 +13,11 @@ Payload structures are documented and enforced at the application layer
 via Pydantic schemas (see app/schemas/).
 """
 
-from qdrant_client.models import Distance, VectorParams
+try:
+    from qdrant_client.models import Distance, VectorParams
+except ImportError:
+    Distance = None
+    VectorParams = None
 
 # Collection Names
 RAG_DOCUMENTS = "rag_documents"
@@ -26,10 +30,10 @@ MISINFORMATION_INCIDENTS = "misinformation_incidents"
 
 # Vector Configurations
 # Standard semantic embedding size (documents, logs, failures, decisions)
-VECTOR_768 = VectorParams(size=768, distance=Distance.COSINE)
+VECTOR_768 = VectorParams(size=768, distance=Distance.COSINE) if VectorParams else None
 
 # Lighter embedding for configuration semantics
-VECTOR_384 = VectorParams(size=384, distance=Distance.COSINE)
+VECTOR_384 = VectorParams(size=384, distance=Distance.COSINE) if VectorParams else None
 
 MISINFO_KB = "misinformation_kb"
 # Collection Schema Registry

@@ -16,8 +16,9 @@ pypdf
 pymupdf
 pdfminer.six
 
-# Vector DB (Qdrant)
-qdrant-client
+# Local vector DB dependencies (install either or both)
+qdrant-client>=1.12.0
+chromadb>=0.5.0
 
 # FastAPI Backend (for frontend ingestion)
 fastapi
