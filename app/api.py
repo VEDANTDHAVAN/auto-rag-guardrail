@@ -17,12 +17,18 @@ class QueryRequest(BaseModel):
 def health_check():
     from app.health import health
     try:
-        from app.qdrant.client import get_qdrant_client
-        get_qdrant_client().get_collections()
-        health.set_component("vector_db", "ready", "Qdrant reachable")
+        from app.vectorstores.factory import get_vector_store
+        store = get_vector_store()
+        store_health = store.health()
+        health.set_component("vector_db", store_health["status"], str(store_health))
+        snapshot = health.snapshot()
+        snapshot["vector_store"] = store_health
+        return snapshot
     except Exception as exc:
         health.set_component("vector_db", "failed", exc.__class__.__name__)
-    return health.snapshot()
+        snapshot = health.snapshot()
+        snapshot["vector_store"] = {"active_backend": os.getenv("VECTOR_DB", "chroma"), "status": "failed", "error": str(exc)}
+        return snapshot
 
 
 @app.get("/health/live")

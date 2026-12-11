@@ -16,7 +16,8 @@ try:
 except Exception:
     SentenceTransformer = None
 
-from app.qdrant.client import get_qdrant_client
+import os
+from app.vectorstores.factory import get_vector_store
 from app.qdrant.collections import DOMAIN_EXAMPLES
 from app.health import health, WINDOWS_MEMORY_REMEDIATION
 
@@ -39,7 +40,8 @@ class DomainClassifier:
         self.model_name = model_name
         self.model = None
         self.model_error: str | None = None
-        self.client = get_qdrant_client()
+        name = os.getenv("QDRANT_COLLECTION", "documents") if os.getenv("VECTOR_DB", "chroma").lower() == "qdrant" else os.getenv("CHROMA_COLLECTION", "documents")
+        self.store = get_vector_store(collection_name=name)
         self.top_k = top_k
         self.min_confidence = min_confidence
 
@@ -73,14 +75,7 @@ class DomainClassifier:
 
         vector = self.model.encode(text, normalize_embeddings=True).tolist()
 
-        response = self.client.query_points(
-            collection_name=DOMAIN_EXAMPLES,
-            query=vector,
-            limit=self.top_k,
-            with_payload=True,
-        )
-
-        results = response.points
+        results = self.store.search(query_embedding=vector, top_k=self.top_k)
 
         if not results:
             return DomainPrediction(
@@ -95,14 +90,15 @@ class DomainClassifier:
         raw_scores = []
 
         for r in results:
-            d = r.payload.get("domain", "general")
-            score = r.score
+            payload = r["metadata"]
+            d = payload.get("domain", "general")
+            score = r["score"]
 
             raw_scores.append(
                 {
                     "domain": d,
                     "score": score,
-                    "seed_text": r.payload.get("seed_text"),
+                    "seed_text": payload.get("seed_text") or r["text"],
                 }
             )
 
@@ -113,7 +109,7 @@ class DomainClassifier:
             evidences[d].append(
                 {
                     "score": score,
-                    "seed_text": r.payload.get("seed_text"),
+                    "seed_text": payload.get("seed_text") or r["text"],
                 }
             )
 

@@ -1,2 +1,50 @@
+# Environment and secrets
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python virtual environments and caches
+.venv/
+venv/
 __pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Local vector database and generated data
+data/
+.smoke-chroma/
+.smoke-qdrant/
+.tmp_chroma/
+*.sqlite3
+
+# Logs and runtime artifacts
+*.log
+logs/
+.coverage
+coverage.xml
+htmlcov/
+
+# Temporary and editor/OS files
+*.tmp
+*.temp
+.tmp/
+tmp/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Downloaded/cached models and notebooks
+.cache/
+models/
+*.safetensors
+*.onnx
+.ipynb_checkpoints/

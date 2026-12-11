@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional
 from qdrant_client.models import FieldCondition, Filter, MatchValue, PointStruct
 
 from app.qdrant.client import get_qdrant_client
+from app.vectorstores.factory import get_vector_store
 
 
 # Core Helpers
@@ -39,7 +40,6 @@ def upsert_memory(
 ) -> str:
     """Insert or update a memory vector in Qdrant.
     Returns: point_id used for the upsert"""
-    client = get_qdrant_client()
     pid = point_id or _generate_id()
 
     enriched_payload = {
@@ -49,15 +49,13 @@ def upsert_memory(
         "created_at_ts": datetime.now(timezone.utc).timestamp(),
     }
 
-    point = PointStruct(
-        id=pid,
-        vector=vector,
-        payload=enriched_payload,
-    )
-
-    client.upsert(
-        collection_name=collection,
-        points=[point],
+    legacy_collections = {"rag_documents", "domain_examples", "retrieval_traces", "rag_failures"}
+    store = get_vector_store(collection_name=None if collection in legacy_collections else collection)
+    store.upsert(
+        ids=[pid],
+        embeddings=[vector],
+        documents=[enriched_payload.get("text") or enriched_payload.get("content_preview") or ""],
+        metadatas=[enriched_payload],
     )
 
     return pid
@@ -143,16 +141,11 @@ def delete_by_metadata(
     filters: Dict[str, Any],
 ):
     # Delete points based on metadata filters.
-    client = get_qdrant_client()
-    conditions = [
-        FieldCondition(
-            key=key,
-            match=MatchValue(value=value),
-        )
-        for key, value in filters.items()
-    ]
-
-    client.delete(
-        collection_name=collection,
-        points_selector=Filter(must=conditions),
-    )
+    legacy_collections = {"rag_documents", "domain_examples", "retrieval_traces", "rag_failures"}
+    store = get_vector_store(collection_name=None if collection in legacy_collections else collection)
+    all_records = store.get_all()
+    ids = []
+    for point_id, metadata in zip(all_records["ids"], all_records["metadatas"]):
+        if all(metadata.get(key) == value for key, value in filters.items()):
+            ids.append(str(point_id))
+    store.delete(ids)

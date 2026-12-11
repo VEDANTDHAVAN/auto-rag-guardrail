@@ -49,9 +49,9 @@ if groq_model_choice:
 @st.cache_resource
 def load_agents():
     try:
-        from app.qdrant.client import get_qdrant_client
-        get_qdrant_client().get_collections()
-        health.set_component("vector_db", "ready", "Qdrant reachable")
+        from app.vectorstores.factory import get_vector_store
+        store_health = get_vector_store().health()
+        health.set_component("vector_db", store_health["status"], str(store_health))
     except Exception as exc:
         health.set_component("vector_db", "failed", exc.__class__.__name__)
 

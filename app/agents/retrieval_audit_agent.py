@@ -11,6 +11,7 @@ Responsibilities:
 This agent does not generate answers.
 """
 
+import os
 from dataclasses import dataclass
 from typing import Any, Dict, List
 
@@ -19,7 +20,7 @@ try:
 except Exception:
     SentenceTransformer = None
 
-from app.qdrant.client import get_qdrant_client
+from app.vectorstores.factory import get_vector_store
 from app.qdrant.collections import (
     RAG_DOCUMENTS,
     RAG_FAILURES,
@@ -53,7 +54,11 @@ class RetrievalAuditAgent:
         self.model_error: str | None = None
         self.similarity_threshold = similarity_threshold
         self.top_k = top_k
-        self.client = get_qdrant_client()
+        from app.config import load_config
+        config, config_errors = load_config()
+        if config_errors:
+            raise ValueError("Invalid vector/application configuration: " + "; ".join(config_errors))
+        self.store = get_vector_store(collection_name=os.getenv("QDRANT_COLLECTION", "documents") if os.getenv("VECTOR_DB", "chroma").lower() == "qdrant" else os.getenv("CHROMA_COLLECTION", "documents"))
 
         # The model is optional at startup. If loading exhausts Windows virtual memory,
         # retrieval refuses safely instead of crashing the UI/process.
@@ -93,12 +98,8 @@ class RetrievalAuditAgent:
 
         query_vector = self._embed(query)
 
-        results = self.client.query_points(
-            collection_name=RAG_DOCUMENTS,
-            query=query_vector,
-            limit=self.top_k,
-            with_payload=True,
-        ).points
+        normalized = self.store.search(query_embedding=query_vector, top_k=self.top_k)
+        results = normalized
 
         if not results:
             avg_similarity = 0.0
@@ -107,12 +108,12 @@ class RetrievalAuditAgent:
             weights = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4]
             weights = weights[: len(results)]
 
-            weighted_sum = sum(r.score * w for r, w in zip(results, weights))
+            weighted_sum = sum(r["score"] * w for r, w in zip(results, weights))
             avg_similarity = weighted_sum / sum(weights)
 
         hallucination_risk = avg_similarity < self.similarity_threshold
 
-        retrieved_payloads = [{"score": r.score, "payload": r.payload} for r in results]
+        retrieved_payloads = [{"score": r["score"], "payload": r["metadata"]} for r in results]
 
         # Persist audit trace
         self._write_retrieval_trace(
