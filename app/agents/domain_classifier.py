@@ -11,7 +11,10 @@ Responsibilities:
 from dataclasses import dataclass
 from typing import Any, Dict, List
 
-from sentence_transformers import SentenceTransformer
+try:
+    from sentence_transformers import SentenceTransformer
+except Exception:
+    SentenceTransformer = None
 
 from app.qdrant.client import get_qdrant_client
 from app.qdrant.collections import DOMAIN_EXAMPLES
@@ -32,12 +35,25 @@ class DomainClassifier:
         model_name: str = "all-mpnet-base-v2",
         min_confidence: float = 0.4,  # below this, fallback to "general"
     ):
-        self.model = SentenceTransformer(model_name)
+        self.model_error: str | None = None
+        try:
+            self.model = SentenceTransformer(model_name)
+        except Exception as exc:
+            self.model = None
+            self.model_error = str(exc)
         self.client = get_qdrant_client()
         self.top_k = top_k
         self.min_confidence = min_confidence
 
     def classify(self, text: str) -> DomainPrediction:
+        if self.model is None:
+            return DomainPrediction(
+                domain="general",
+                confidence=0.0,
+                evidence=[{"score": 0.0, "seed_text": f"Embedding unavailable: {self.model_error}"}],
+                raw_scores=[],
+            )
+
         vector = self.model.encode(text, normalize_embeddings=True).tolist()
 
         response = self.client.query_points(

@@ -17,10 +17,6 @@ It is a pure producer of long-term knowledge memory.
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
-import torch
-from PIL import Image
-from sentence_transformers import SentenceTransformer
-from transformers import CLIPModel, CLIPProcessor
 
 from app.ingestion.audio_parser import parse_audio
 from app.ingestion.pdf_parser import parse_pdf
@@ -45,36 +41,52 @@ class IngestionAgent:
         self,
         embedding_model_name: str = "all-mpnet-base-v2",
     ):
-        # Text embedding model (768-dim)
-        self.model = SentenceTransformer(
-            embedding_model_name,
-            device="cpu",
-        )
-        # Image embedding model (CLIP -> projected to 768)
-        self.clip_model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32")
-        self.clip_processor = CLIPProcessor.from_pretrained(
-            "openai/clip-vit-base-patch32"
-        )
-        # Projection: CLIP 512 -> Qdrant 768
-        self.clip_projection = torch.nn.Linear(512, 768)
+        self.embedding_model_name = embedding_model_name
+        self.model = None
+        self.model_error: str | None = None
+        self.clip_model = None
+        self.clip_processor = None
+        self.clip_projection = None
+        self._torch = None
+
+    def _ensure_text_model(self):
+        if self.model is not None:
+            return self.model
+        try:
+            from sentence_transformers import SentenceTransformer
+            self.model = SentenceTransformer(self.embedding_model_name, device="cpu")
+            return self.model
+        except Exception as exc:
+            self.model_error = str(exc)
+            raise RuntimeError(
+                "Embedding model unavailable. Free virtual memory/disk paging space "
+                "and retry. Original error: " + self.model_error
+            ) from exc
 
     def _embed_image(self, image_path: str) -> List[float]:
-        image = Image.open(image_path).convert("RGB")
-        inputs = self.clip_processor(
-            images=image,
-            return_tensors="pt",
-        )
+        try:
+            import torch
+            from PIL import Image
+            from transformers import CLIPModel, CLIPProcessor
 
-        with torch.no_grad():
-            features = self.clip_model.get_image_features(**inputs)
+            if self.clip_model is None:
+                self._torch = torch
+                self.clip_model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32")
+                self.clip_processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
+                self.clip_projection = torch.nn.Linear(512, 768)
 
-        # Normalize CLIP output
-        features = features / features.norm(dim=-1, keepdim=True)
-        # Project to 768-dim
-        projected = self.clip_projection(features)
-        projected = projected / projected.norm(dim=-1, keepdim=True)
+            image = Image.open(image_path).convert("RGB")
+            inputs = self.clip_processor(images=image, return_tensors="pt")
 
-        return projected.squeeze(0).tolist()
+            with torch.no_grad():
+                features = self.clip_model.get_image_features(**inputs)
+
+            features = features / features.norm(dim=-1, keepdim=True)
+            projected = self.clip_projection(features)
+            projected = projected / projected.norm(dim=-1, keepdim=True)
+            return projected.squeeze(0).tolist()
+        except Exception as exc:
+            raise RuntimeError("Image embedding unavailable: " + str(exc)) from exc
 
     def ingest_audio(
         self,
@@ -245,6 +257,6 @@ class IngestionAgent:
         return point_ids
 
     def _embed_text(self, text: str) -> List[float]:
-        # Generate embedding for a text input.
-        vector = self.model.encode(text, normalize_embeddings=True)
+        model = self._ensure_text_model()
+        vector = model.encode(text, normalize_embeddings=True)
         return vector.tolist()
