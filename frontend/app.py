@@ -18,6 +18,8 @@ from app.agents.generator_agent import GeneratorAgent
 from app.agents.guardrail_decision_agent import GuardrailDecisionAgent
 from app.agents.ingestion_agent import IngestionAgent, IngestionItem
 from app.agents.retrieval_audit_agent import RetrievalAuditAgent
+from app.config import load_config
+from app.health import health
 
 # --------------------------------------------------
 # App setup
@@ -32,8 +34,32 @@ st.title("Auto-RAG Guardrail System")
 st.caption("Multimodal ingestion with evidence-based guardrails")
 
 
+app_config, config_errors = load_config()
+if config_errors:
+    st.error("Configuration errors: " + "; ".join(config_errors))
+
+st.sidebar.header("LLM Provider")
+provider_choice = st.sidebar.selectbox("Provider", ["simple", "groq"], index=0 if app_config.llm_provider == "simple" else 1)
+groq_model_choice = st.sidebar.text_input("Groq model", value=os.getenv("GROQ_MODEL", app_config.groq_model))
+os.environ["LLM_PROVIDER"] = provider_choice
+if groq_model_choice:
+    os.environ["GROQ_MODEL"] = groq_model_choice
+
+
 @st.cache_resource
 def load_agents():
+    try:
+        from app.qdrant.client import get_qdrant_client
+        get_qdrant_client().get_collections()
+        health.set_component("vector_db", "ready", "Qdrant reachable")
+    except Exception as exc:
+        health.set_component("vector_db", "failed", exc.__class__.__name__)
+
+    if app_config.enable_reranking:
+        health.set_component("reranker", "fallback", "Lazy reranker; active mode is resolved on first rerank")
+    else:
+        health.set_component("reranker", "disabled", "Reranking disabled")
+
     return {
         "ingestion": IngestionAgent(),
         "audit": RetrievalAuditAgent(),
@@ -50,6 +76,18 @@ audit_agent = agents["audit"]
 decision_agent = agents["decision"]
 domain_classifier = agents["domain"]
 generator_agent = agents["generator"]
+
+health_snapshot = health.snapshot()
+state = health_snapshot["application_state"]
+status_icon = {"READY": "🟢", "DEGRADED": "🟠", "FAILED": "🔴"}.get(state, "⚪")
+st.sidebar.subheader("System Health")
+st.sidebar.write(f"{status_icon} Application: **{state}**")
+for component, component_health in health_snapshot["components"].items():
+    st.sidebar.write(f"- {component}: **{component_health['status']}**")
+if getattr(audit_agent, "model_error", None):
+    st.sidebar.warning(
+        "Increase Windows virtual memory/paging-file size, close memory-heavy processes, and restart Streamlit."
+    )
 # --------------------------------------------------
 # Sidebar: Ingestion
 # --------------------------------------------------

@@ -18,6 +18,7 @@ except Exception:
 
 from app.qdrant.client import get_qdrant_client
 from app.qdrant.collections import DOMAIN_EXAMPLES
+from app.health import health, WINDOWS_MEMORY_REMEDIATION
 
 
 @dataclass
@@ -35,17 +36,33 @@ class DomainClassifier:
         model_name: str = "all-mpnet-base-v2",
         min_confidence: float = 0.4,  # below this, fallback to "general"
     ):
+        self.model_name = model_name
+        self.model = None
         self.model_error: str | None = None
-        try:
-            self.model = SentenceTransformer(model_name)
-        except Exception as exc:
-            self.model = None
-            self.model_error = str(exc)
         self.client = get_qdrant_client()
         self.top_k = top_k
         self.min_confidence = min_confidence
 
+    def _ensure_model(self):
+        if self.model is not None:
+            return self.model
+        if SentenceTransformer is None:
+            exc = RuntimeError("SentenceTransformer dependency unavailable")
+            self.model_error = str(exc)
+            health.set_component("embedding", "failed", f"{exc.__class__.__name__}: {WINDOWS_MEMORY_REMEDIATION}")
+            return None
+        try:
+            self.model = SentenceTransformer(self.model_name)
+            health.set_component("embedding", "ready", "SentenceTransformer initialized")
+            return self.model
+        except Exception as exc:
+            self.model = None
+            self.model_error = str(exc)
+            health.set_component("embedding", "failed", f"{exc.__class__.__name__}: {WINDOWS_MEMORY_REMEDIATION}")
+            return None
+
     def classify(self, text: str) -> DomainPrediction:
+        self._ensure_model()
         if self.model is None:
             return DomainPrediction(
                 domain="general",

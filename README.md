@@ -459,5 +459,51 @@ Run the API with `uvicorn app.api:app --reload` and the demo with `streamlit run
 - Live reranking downloads the configured cross-encoder only when SentenceTransformers is available.
 - The `cross_encoder` fallback intentionally leaves ranking unchanged if the model cannot be downloaded.
 - Extraction of entity names is conservative and should be improved with an NER/LLM service for production document sets.
-- A live LLM is not bundled; `SimpleLLM` remains a deterministic grounded demo generator.
+- A live LLM is not bundled; `SimpleLLM` remains a deterministic grounded demo generator. Groq is optional and lazy.
+
+## Production provider configuration and health
+
+### Groq LLM
+
+Set `LLM_PROVIDER=groq` and provide `GROQ_API_KEY`. Supported configuration:
+
+```env
+LLM_PROVIDER=simple
+LLM_FALLBACK_TO_SIMPLE=true
+GROQ_API_KEY=
+GROQ_MODEL=llama-3.3-70b-versatile
+GROQ_TEMPERATURE=0.1
+GROQ_MAX_TOKENS=512
+GROQ_TIMEOUT_SECONDS=30
+GROQ_MAX_RETRIES=2
+ENTITY_EXTRACTOR=heuristic
+```
+
+The Groq client initializes only when generation is first requested. Authentication, rate-limit, timeout, malformed-response, and network failures are handled separately. Full prompt text and API keys are never logged. Groq fallback to `SimpleLLM` occurs only when `LLM_FALLBACK_TO_SIMPLE=true`. Generated text remains subject to claim grounding and source/page citation enforcement.
+
+### Application health states
+
+- `READY`: required components initialized and retrieval can operate.
+- `DEGRADED`: a component is unavailable. Embedding failure disables retrieval and returns an explicit insufficient-evidence response.
+- `FAILED`: reserved for fatal startup/process failure; normal startup uses DEGRADED mode for recoverable model failures.
+
+FastAPI exposes `GET /health` for component details and `GET /health/live` as a liveness check. Streamlit shows application/component badges for embedding, reranker, LLM, and vector DB.
+
+### Windows paging-file 1455 remediation
+
+When model loading reports OSError 1455:
+
+1. Increase Windows virtual memory/paging-file size.
+2. Close memory-heavy processes.
+3. Restart Streamlit.
+
+Text, image, domain, and reranker models are lazy or optional. A model failure never prevents the application process from starting; embedding-dependent retrieval is disabled until models recover.
+
+### Reranker modes
+
+The health reranker mode is `cross_encoder`, `fallback`, or `disabled`. Missing dependencies and download/inference failures preserve original ranking and emit a warning.
+
+### Entity extraction
+
+Set `ENTITY_EXTRACTOR=heuristic`, `llm`, or `llm_then_heuristic`. The LLM backend is used only when configured and available. Names are normalized and deduplicated; aliases are preserved. Failed or malformed LLM extraction safely falls back to the heuristic backend.
 

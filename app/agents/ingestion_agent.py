@@ -22,6 +22,7 @@ from app.ingestion.audio_parser import parse_audio
 from app.ingestion.pdf_parser import parse_pdf
 from app.qdrant.collections import DOMAIN_EXAMPLES, RAG_DOCUMENTS
 from app.qdrant.memory_ops import upsert_memory
+from app.health import health, WINDOWS_MEMORY_REMEDIATION
 
 
 # Data Models
@@ -55,9 +56,11 @@ class IngestionAgent:
         try:
             from sentence_transformers import SentenceTransformer
             self.model = SentenceTransformer(self.embedding_model_name, device="cpu")
+            health.set_component("embedding", "ready", "Text embedding model initialized")
             return self.model
         except Exception as exc:
             self.model_error = str(exc)
+            health.set_component("embedding", "failed", f"{exc.__class__.__name__}: {WINDOWS_MEMORY_REMEDIATION}")
             raise RuntimeError(
                 "Embedding model unavailable. Free virtual memory/disk paging space "
                 "and retry. Original error: " + self.model_error

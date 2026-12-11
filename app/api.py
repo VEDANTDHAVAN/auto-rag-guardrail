@@ -14,7 +14,19 @@ class QueryRequest(BaseModel):
 
 
 @app.get("/health")
-def health():
+def health_check():
+    from app.health import health
+    try:
+        from app.qdrant.client import get_qdrant_client
+        get_qdrant_client().get_collections()
+        health.set_component("vector_db", "ready", "Qdrant reachable")
+    except Exception as exc:
+        health.set_component("vector_db", "failed", exc.__class__.__name__)
+    return health.snapshot()
+
+
+@app.get("/health/live")
+def live():
     return {"status": "ok"}
 
 

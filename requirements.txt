@@ -43,3 +43,4 @@ python-multipart
 pytest
 httpx
 rank-bm25
+groq>=0.13.0
