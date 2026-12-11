@@ -168,10 +168,13 @@ class IngestionAgent:
 
             payload = {
                 "content_type": "pdf",
-                "source_file": pdf_path,
+                "source_file": block["source_file"],
                 "page": block["page"],
+                "section_heading": block["section_heading"],
+                "chunk_id": block["chunk_id"],
                 "block_index": block["block_index"],
-                "content_preview": block["text"][:200],
+                "content_preview": block["text"],
+                "text": block["text"],
                 **base_metadata,
             }
 

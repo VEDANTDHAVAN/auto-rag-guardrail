@@ -102,6 +102,23 @@ class RetrievalAuditAgent:
             retrieved_payloads=retrieved_payloads,
         )
 
+    def audit_comparison(self, query: str) -> Dict[str, AuditResult]:
+        """Decompose comparison questions and retrieve evidence per sub-query."""
+        from app.retrieval import decompose_query, deduplicate, RetrievedItem
+
+        grouped: Dict[str, AuditResult] = {}
+        for subquery in decompose_query(query):
+            result = self.audit(subquery)
+            unique = deduplicate([
+                RetrievedItem(item["score"], item["payload"])
+                for item in result.retrieved_payloads
+            ])
+            result.retrieved_payloads = [
+                {"score": item.score, "payload": item.payload} for item in unique
+            ]
+            grouped[subquery] = result
+        return grouped
+
     def _embed(self, text: str) -> List[float]:
         vector = self.model.encode(text, normalize_embeddings=True)
         return vector.tolist()

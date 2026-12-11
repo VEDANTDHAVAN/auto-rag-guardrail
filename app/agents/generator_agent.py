@@ -51,4 +51,12 @@ class GeneratorAgent:
         Answer:
         """
 
-        return self.llm.generate(prompt)
+        answer = self.llm.generate(prompt)
+        from app.grounding import format_cited_answer, grounded_check
+
+        grounded, unsupported = grounded_check(answer, retrieved_payloads)
+        if unsupported:
+            # A second retrieval pass is owned by RetrievalAuditAgent in the API pipeline.
+            # At generation time, do not fabricate: return an explicit evidence refusal.
+            return "Insufficient evidence: one or more factual claims could not be grounded in retrieved context."
+        return format_cited_answer(query, retrieved_payloads)

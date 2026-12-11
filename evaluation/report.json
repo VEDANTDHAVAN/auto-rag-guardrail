@@ -1,0 +1,12 @@
+{
+  "HitRate@K": 1.0,
+  "MRR": 0.8333333333333334,
+  "Precision@K": 0.13333333333333333,
+  "failure_categories": {
+    "missing_evidence": 0,
+    "wrong_source_retrieval": 0,
+    "unsupported_claims": 0
+  },
+  "timestamp": "2026-12-11T07:29:09.312048+00:00",
+  "dataset_size": 3
+}

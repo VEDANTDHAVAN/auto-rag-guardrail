@@ -112,6 +112,7 @@ def apply_time_decay(
     *,
     collection: str,
     older_than_days: int,
+    decay_factor: float = 0.5,
 ):
     # Apply decay to memories older than a given number of days.
     client = get_qdrant_client()
