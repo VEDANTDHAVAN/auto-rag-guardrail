@@ -16,6 +16,7 @@ It is a pure producer of long-term knowledge memory.
 
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
+import os
 
 
 from app.ingestion.audio_parser import parse_audio
@@ -40,9 +41,12 @@ class IngestionAgent:
     # Agent responsible for ingesting knowledge into the system.
     def __init__(
         self,
-        embedding_model_name: str = "all-mpnet-base-v2",
+        embedding_model_name: str | None = None,
     ):
-        self.embedding_model_name = embedding_model_name
+        self.embedding_model_name = embedding_model_name or os.getenv(
+            "EMBEDDING_MODEL",
+            "sentence-transformers/all-MiniLM-L6-v2",
+        )
         self.model = None
         self.model_error: str | None = None
         self.clip_model = None
@@ -76,7 +80,9 @@ class IngestionAgent:
                 self._torch = torch
                 self.clip_model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32")
                 self.clip_processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
-                self.clip_projection = torch.nn.Linear(512, 768)
+                text_model = self._ensure_text_model()
+                embedding_dim = int(text_model.get_sentence_embedding_dimension())
+                self.clip_projection = torch.nn.Linear(512, embedding_dim)
 
             image = Image.open(image_path).convert("RGB")
             inputs = self.clip_processor(images=image, return_tensors="pt")

@@ -1,4 +1,5 @@
 import logging
+import math
 from typing import List
 
 from app.health import health
@@ -43,7 +44,8 @@ class Reranker:
             pairs = [(query, i.payload.get("text") or i.payload.get("content_preview", "")) for i in items]
             scores = model.predict(pairs)
             for item, score in zip(items, scores):
-                item.score = float(score)
+                raw = float(score)
+                item.score = 1.0 / (1.0 + math.exp(max(-50.0, min(50.0, -raw))))
             reranked = sorted(items, key=lambda item: item.score, reverse=True)
             return reranked
         except Exception as exc:

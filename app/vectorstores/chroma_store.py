@@ -27,7 +27,7 @@ class ChromaVectorStore(BaseVectorStore):
         _writable_directory(self.path)
         self.location = os.path.abspath(self.path)
         self.collection_name = collection_name or os.getenv("CHROMA_COLLECTION", "documents")
-        self.embedding_model = os.getenv("EMBEDDING_MODEL", "all-mpnet-base-v2")
+        self.embedding_model = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
         self.backend = "chroma"
         self.client = chromadb.PersistentClient(path=self.path)
         self.collection = self.client.get_or_create_collection(
@@ -127,3 +127,14 @@ class ChromaVectorStore(BaseVectorStore):
             "document_count": count,
             "status": status,
         }
+
+    def reset_collection(self) -> None:
+        """Delete and recreate this collection, used during embedding-dimension migrations."""
+        try:
+            self.client.delete_collection(name=self.collection_name)
+        except Exception:
+            pass
+        self.collection = self.client.get_or_create_collection(
+            name=self.collection_name,
+            metadata={"hnsw:space": "cosine"},
+        )

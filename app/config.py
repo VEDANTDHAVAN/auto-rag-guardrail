@@ -32,10 +32,14 @@ class AppConfig:
     chunk_size_tokens: int = 800
     chunk_overlap_tokens: int = 120
     retrieval_depth: int = 10
+    retrieval_top_k: int = 20
+    rerank_top_n: int = 5
+    min_relevance_score: float = 0.0
+    enable_hybrid_search: bool = True
     hybrid_bm25_weight: float = 0.35
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     enable_reranking: bool = True
-    embedding_model: str = "sentence-transformers/all-mpnet-base-v2"
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     llm_provider: str = "simple"
     llm_fallback_to_simple: bool = True
     groq_model: str = "llama-3.3-70b-versatile"
@@ -57,7 +61,11 @@ def load_config() -> tuple[AppConfig, List[str]]:
         chunk_size = env_int("CHUNK_SIZE_TOKENS", 800)
         chunk_overlap = env_int("CHUNK_OVERLAP_TOKENS", 120)
         retrieval_depth = env_int("RETRIEVAL_DEPTH", 10)
+        retrieval_top_k = env_int("RETRIEVAL_TOP_K", 20)
+        rerank_top_n = env_int("RERANK_TOP_N", 5)
+        min_relevance_score = env_float("MIN_RELEVANCE_SCORE", 0.0)
         bm25_weight = env_float("HYBRID_BM25_WEIGHT", 0.35)
+        enable_hybrid_search = env_bool("ENABLE_HYBRID_SEARCH", True)
         enable_reranking = env_bool("ENABLE_RERANKING", True)
         fallback = env_bool("LLM_FALLBACK_TO_SIMPLE", True)
         temperature = env_float("GROQ_TEMPERATURE", 0.1)
@@ -73,6 +81,12 @@ def load_config() -> tuple[AppConfig, List[str]]:
             errors.append("CHUNK_OVERLAP_TOKENS must be smaller than CHUNK_SIZE_TOKENS")
         if retrieval_depth <= 0:
             errors.append("RETRIEVAL_DEPTH must be positive")
+        if retrieval_top_k <= 0:
+            errors.append("RETRIEVAL_TOP_K must be positive")
+        if rerank_top_n <= 0:
+            errors.append("RERANK_TOP_N must be positive")
+        if not 0.0 <= min_relevance_score <= 1.0:
+            errors.append("MIN_RELEVANCE_SCORE must be between 0 and 1")
         if not 0.0 <= bm25_weight <= 1.0:
             errors.append("HYBRID_BM25_WEIGHT must be between 0 and 1")
         if not 0.0 <= temperature <= 2.0:
@@ -123,10 +137,14 @@ def load_config() -> tuple[AppConfig, List[str]]:
             chunk_size_tokens=chunk_size,
             chunk_overlap_tokens=chunk_overlap,
             retrieval_depth=retrieval_depth,
+            retrieval_top_k=retrieval_top_k,
+            rerank_top_n=rerank_top_n,
+            min_relevance_score=min_relevance_score,
+            enable_hybrid_search=enable_hybrid_search,
             hybrid_bm25_weight=bm25_weight,
             reranker_model=os.getenv("RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2"),
             enable_reranking=enable_reranking,
-            embedding_model=os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-mpnet-base-v2"),
+            embedding_model=os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"),
             llm_provider=provider,
             llm_fallback_to_simple=fallback,
             groq_model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
@@ -151,6 +169,10 @@ _config, _CONFIG_ERRORS = load_config()
 CHUNK_SIZE_TOKENS = _config.chunk_size_tokens
 CHUNK_OVERLAP_TOKENS = _config.chunk_overlap_tokens
 RETRIEVAL_DEPTH = _config.retrieval_depth
+RETRIEVAL_TOP_K = _config.retrieval_top_k
+RERANK_TOP_N = _config.rerank_top_n
+MIN_RELEVANCE_SCORE = _config.min_relevance_score
+ENABLE_HYBRID_SEARCH = _config.enable_hybrid_search
 HYBRID_BM25_WEIGHT = _config.hybrid_bm25_weight
 RERANKER_MODEL = _config.reranker_model
 ENABLE_RERANKING = _config.enable_reranking

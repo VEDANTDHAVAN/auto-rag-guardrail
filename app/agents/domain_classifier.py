@@ -34,10 +34,13 @@ class DomainClassifier:
     def __init__(
         self,
         top_k: int = 5,
-        model_name: str = "all-mpnet-base-v2",
+        model_name: str | None = None,
         min_confidence: float = 0.4,  # below this, fallback to "general"
     ):
-        self.model_name = model_name
+        self.model_name = model_name or os.getenv(
+            "EMBEDDING_MODEL",
+            "sentence-transformers/all-MiniLM-L6-v2",
+        )
         self.model = None
         self.model_error: str | None = None
         name = os.getenv("QDRANT_COLLECTION", "documents") if os.getenv("VECTOR_DB", "chroma").lower() == "qdrant" else os.getenv("CHROMA_COLLECTION", "documents")

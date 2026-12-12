@@ -24,7 +24,7 @@ def main():
         domain_data = json.load(f)
 
     client = get_qdrant_client()
-    model = SentenceTransformer("all-mpnet-base-v2")
+    model = SentenceTransformer(os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"))
 
     print("Ingesting into DOMAIN_EXAMPLES...")
 

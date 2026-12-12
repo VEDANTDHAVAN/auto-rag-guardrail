@@ -1,12 +1,391 @@
 {
-  "HitRate@K": 1.0,
-  "MRR": 0.8333333333333334,
-  "Precision@K": 0.13333333333333333,
+  "HitRate@K": 0.6363636363636364,
+  "MRR": 0.5194805194805194,
+  "Precision@K": 0.06666666666666668,
+  "Recall@K": 0.5606060606060606,
+  "nDCG@K": 0.497498526152472,
+  "macro_averaged": true,
+  "dataset_size": 33,
+  "category_results": {
+    "single_fact": {
+      "HitRate@K": 0.6428571428571429,
+      "MRR": 0.5892857142857143,
+      "Precision@K": 0.06428571428571428,
+      "Recall@K": 0.6428571428571429,
+      "nDCG@K": 0.6021911827195281
+    },
+    "multi_hop": {
+      "HitRate@K": 1.0,
+      "MRR": 0.75,
+      "Precision@K": 0.10000000000000002,
+      "Recall@K": 0.8333333333333334,
+      "nDCG@K": 0.6812745836129505
+    },
+    "ambiguous_entity": {
+      "HitRate@K": 0.6666666666666666,
+      "MRR": 0.13095238095238096,
+      "Precision@K": 0.06666666666666667,
+      "Recall@K": 0.3333333333333333,
+      "nDCG@K": 0.15615017338702566
+    },
+    "multi_document_comparison": {
+      "HitRate@K": 0.75,
+      "MRR": 0.75,
+      "Precision@K": 0.1,
+      "Recall@K": 0.5,
+      "nDCG@K": 0.5109559939712153
+    },
+    "absent_answer": {
+      "HitRate@K": 0.0,
+      "MRR": 0.0,
+      "Precision@K": 0.0,
+      "Recall@K": 0.0,
+      "nDCG@K": 0.0
+    },
+    "metadata_scope": {
+      "HitRate@K": 1.0,
+      "MRR": 0.8125,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 0.8576691395183482
+    }
+  },
+  "per_query": [
+    {
+      "id": "rag-001",
+      "question": "Why do RAG systems hallucinate?",
+      "category": "single_fact",
+      "HitRate@K": 0.0,
+      "MRR": 0.0,
+      "Precision@K": 0.0,
+      "Recall@K": 0.0,
+      "nDCG@K": 0.0
+    },
+    {
+      "id": "rag-002",
+      "question": "What is LettuceDetect?",
+      "category": "single_fact",
+      "HitRate@K": 1.0,
+      "MRR": 0.25,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 0.43067655807339306
+    },
+    {
+      "id": "rag-003",
+      "question": "How does LettuceDetect manage hallucination granularity?",
+      "category": "single_fact",
+      "HitRate@K": 0.0,
+      "MRR": 0.0,
+      "Precision@K": 0.0,
+      "Recall@K": 0.0,
+      "nDCG@K": 0.0
+    },
+    {
+      "id": "rag-004",
+      "question": "What datasets are used to evaluate hallucination detection?",
+      "category": "single_fact",
+      "HitRate@K": 0.0,
+      "MRR": 0.0,
+      "Precision@K": 0.0,
+      "Recall@K": 0.0,
+      "nDCG@K": 0.0
+    },
+    {
+      "id": "rag-005",
+      "question": "What writing tasks appear in the LettuceDetect results table?",
+      "category": "single_fact",
+      "HitRate@K": 0.0,
+      "MRR": 0.0,
+      "Precision@K": 0.0,
+      "Recall@K": 0.0,
+      "nDCG@K": 0.0
+    },
+    {
+      "id": "rag-006",
+      "question": "Why can local-global attention be important for hallucination detection?",
+      "category": "multi_hop",
+      "HitRate@K": 1.0,
+      "MRR": 0.25,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 0.43067655807339306
+    },
+    {
+      "id": "rag-007",
+      "question": "What components of the system are released openly?",
+      "category": "multi_hop",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 1.0
+    },
+    {
+      "id": "rag-008",
+      "question": "Which benchmark categorizes evidence, question, data-to-text, and writing errors?",
+      "category": "ambiguous_entity",
+      "HitRate@K": 1.0,
+      "MRR": 0.14285714285714285,
+      "Precision@K": 0.1,
+      "Recall@K": 0.5,
+      "nDCG@K": 0.20438239758848611
+    },
+    {
+      "id": "qdrant-001",
+      "question": "What is Qdrant used for in this system?",
+      "category": "single_fact",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 1.0
+    },
+    {
+      "id": "qdrant-002",
+      "question": "What is the name of the hackathon problem statement?",
+      "category": "single_fact",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 1.0
+    },
+    {
+      "id": "qdrant-003",
+      "question": "What societal challenge motivates the project?",
+      "category": "single_fact",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 1.0
+    },
+    {
+      "id": "qdrant-004",
+      "question": "What challenge asks participants to build with Qdrant?",
+      "category": "single_fact",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 1.0
+    },
+    {
+      "id": "qdrant-005",
+      "question": "What are the mandatory system expectations?",
+      "category": "multi_hop",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.1,
+      "Recall@K": 0.5,
+      "nDCG@K": 0.6131471927654584
+    },
+    {
+      "id": "qdrant-006",
+      "question": "What technical requirement makes Qdrant mandatory?",
+      "category": "single_fact",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 1.0
+    },
+    {
+      "id": "qdrant-007",
+      "question": "What documentation requirement is listed?",
+      "category": "single_fact",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 1.0
+    },
+    {
+      "id": "qdrant-008",
+      "question": "What are the deliverables?",
+      "category": "single_fact",
+      "HitRate@K": 0.0,
+      "MRR": 0.0,
+      "Precision@K": 0.0,
+      "Recall@K": 0.0,
+      "nDCG@K": 0.0
+    },
+    {
+      "id": "qdrant-009",
+      "question": "What resources are provided for Qdrant?",
+      "category": "single_fact",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 1.0
+    },
+    {
+      "id": "qdrant-010",
+      "question": "How should traceable reasoning be implemented?",
+      "category": "single_fact",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 1.0
+    },
+    {
+      "id": "compare-001",
+      "question": "Compare the Qdrant retrieval role and hallucination-detection role in this corpus.",
+      "category": "multi_document_comparison",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.1,
+      "Recall@K": 0.5,
+      "nDCG@K": 0.6131471927654584
+    },
+    {
+      "id": "compare-002",
+      "question": "Compare the expected system capabilities for traceability and vector search.",
+      "category": "multi_document_comparison",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.2,
+      "Recall@K": 1.0,
+      "nDCG@K": 0.8175295903539445
+    },
+    {
+      "id": "compare-003",
+      "question": "What do RAGTruth and LettuceDetect contribute differently?",
+      "category": "multi_document_comparison",
+      "HitRate@K": 0.0,
+      "MRR": 0.0,
+      "Precision@K": 0.0,
+      "Recall@K": 0.0,
+      "nDCG@K": 0.0
+    },
+    {
+      "id": "compare-004",
+      "question": "Across both documents, which component helps prevent ungrounded responses?",
+      "category": "multi_document_comparison",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.1,
+      "Recall@K": 0.5,
+      "nDCG@K": 0.6131471927654584
+    },
+    {
+      "id": "ambiguous-001",
+      "question": "What does RAGTruth measure in the context of LettuceDetect?",
+      "category": "ambiguous_entity",
+      "HitRate@K": 0.0,
+      "MRR": 0.0,
+      "Precision@K": 0.0,
+      "Recall@K": 0.0,
+      "nDCG@K": 0.0
+    },
+    {
+      "id": "ambiguous-002",
+      "question": "What Qdrant should be used: Qdrant or the hallucination framework?",
+      "category": "ambiguous_entity",
+      "HitRate@K": 1.0,
+      "MRR": 0.25,
+      "Precision@K": 0.1,
+      "Recall@K": 0.5,
+      "nDCG@K": 0.2640681225725909
+    },
+    {
+      "id": "absent-001",
+      "question": "What is the exact temperature used for the Qdrant cluster in the production deployment?",
+      "category": "absent_answer",
+      "HitRate@K": 0.0,
+      "MRR": 0.0,
+      "Precision@K": 0.0,
+      "Recall@K": 0.0,
+      "nDCG@K": 0.0
+    },
+    {
+      "id": "absent-002",
+      "question": "What is LettuceDetect's annual license cost?",
+      "category": "absent_answer",
+      "HitRate@K": 0.0,
+      "MRR": 0.0,
+      "Precision@K": 0.0,
+      "Recall@K": 0.0,
+      "nDCG@K": 0.0
+    },
+    {
+      "id": "absent-003",
+      "question": "Which employee won the 2025 hackathon grand prize?",
+      "category": "absent_answer",
+      "HitRate@K": 0.0,
+      "MRR": 0.0,
+      "Precision@K": 0.0,
+      "Recall@K": 0.0,
+      "nDCG@K": 0.0
+    },
+    {
+      "id": "absent-004",
+      "question": "What is the maximum supported Qdrant payload size?",
+      "category": "absent_answer",
+      "HitRate@K": 0.0,
+      "MRR": 0.0,
+      "Precision@K": 0.0,
+      "Recall@K": 0.0,
+      "nDCG@K": 0.0
+    },
+    {
+      "id": "absent-005",
+      "question": "What exact GPU architecture was used in every LettuceDetect experiment?",
+      "category": "absent_answer",
+      "HitRate@K": 0.0,
+      "MRR": 0.0,
+      "Precision@K": 0.0,
+      "Recall@K": 0.0,
+      "nDCG@K": 0.0
+    },
+    {
+      "id": "scope-001",
+      "question": "From the rag_halucination.pdf page 5, what evaluation tasks are shown?",
+      "category": "metadata_scope",
+      "HitRate@K": 1.0,
+      "MRR": 0.25,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 0.43067655807339306
+    },
+    {
+      "id": "scope-002",
+      "question": "From qdrant.pdf page 6, what is the primary vector search requirement?",
+      "category": "metadata_scope",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 1.0
+    },
+    {
+      "id": "scope-003",
+      "question": "From qdrant.pdf page 9, what resources are listed?",
+      "category": "metadata_scope",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 1.0
+    },
+    {
+      "id": "scope-004",
+      "question": "From rag_halucination.pdf page 2, what is released?",
+      "category": "metadata_scope",
+      "HitRate@K": 1.0,
+      "MRR": 1.0,
+      "Precision@K": 0.1,
+      "Recall@K": 1.0,
+      "nDCG@K": 1.0
+    }
+  ],
   "failure_categories": {
     "missing_evidence": 0,
     "wrong_source_retrieval": 0,
     "unsupported_claims": 0
   },
-  "timestamp": "2026-12-11T14:53:08.797744+00:00",
-  "dataset_size": 3
+  "timestamp": "2026-12-11T17:10:32.305095+00:00"
 }

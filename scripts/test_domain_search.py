@@ -1,9 +1,6 @@
 import os
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.append(ROOT)
-
 from sentence_transformers import SentenceTransformer
 
 from app.qdrant.client import get_qdrant_client
@@ -12,7 +9,7 @@ from app.qdrant.collections import DOMAIN_EXAMPLES
 
 def main():
     client = get_qdrant_client()
-    model = SentenceTransformer("all-mpnet-base-v2")
+    model = SentenceTransformer(os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"))
 
     query = "Is the Covid vaccine harmful?"
     vector = model.encode(query, normalize_embeddings=True).tolist()

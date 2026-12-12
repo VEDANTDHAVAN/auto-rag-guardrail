@@ -31,21 +31,22 @@ MISINFORMATION_INCIDENTS = "misinformation_incidents"
 # Vector Configurations
 # Standard semantic embedding size (documents, logs, failures, decisions)
 VECTOR_768 = VectorParams(size=768, distance=Distance.COSINE) if VectorParams else None
-
-# Lighter embedding for configuration semantics
 VECTOR_384 = VectorParams(size=384, distance=Distance.COSINE) if VectorParams else None
+
+# Default application embedding is MiniLM (384 dimensions). Keep the legacy
+# 768 constants for optional MPNet deployments; active collections below use 384.
 
 MISINFO_KB = "misinformation_kb"
 # Collection Schema Registry
 COLLECTION_SCHEMAS = {
-    RAG_DOCUMENTS: VECTOR_768,
-    RETRIEVAL_TRACES: VECTOR_768,
-    RAG_FAILURES: VECTOR_768,
+    RAG_DOCUMENTS: VECTOR_384,
+    RETRIEVAL_TRACES: VECTOR_384,
+    RAG_FAILURES: VECTOR_384,
     SYSTEM_CONFIGS: VECTOR_384,
-    AGENT_DECISIONS: VECTOR_768,
-    DOMAIN_EXAMPLES: VECTOR_768,          # Embedding-based domain classifier
+    AGENT_DECISIONS: VECTOR_384,
+    DOMAIN_EXAMPLES: VECTOR_384,          # Embedding-based domain classifier
     MISINFORMATION_INCIDENTS: VECTOR_384, # Logging + analytics
-    MISINFO_KB: VECTOR_768,  # supports text, image, audio after projection
+    MISINFO_KB: VECTOR_384,  # supports text, image, audio after projection
 }
 
 # Collection Metadata (for Documentation Only)

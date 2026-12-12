@@ -1,0 +1,9 @@
+{
+  "dataset_size": 3,
+  "dataset_version": "historical-original",
+  "method": "source-name-only offline report",
+  "credibility": "baseline-only, not comparable to chunk-ID 33-question evaluation",
+  "HitRate@K": 1.0,
+  "MRR": 0.8333333333333334,
+  "Precision@K": 0.13333333333333333
+}

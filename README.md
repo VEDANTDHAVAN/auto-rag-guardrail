@@ -440,14 +440,35 @@ For 50-PDF comparisons, the pipeline extracts entity names, runs per-entity/per-
 
 ### Evaluation
 
-The fixed offline dataset is at `evaluation/dataset.json`. Run:
+The versioned live-corpus dataset is `evaluation/dataset.json` with 33 representative questions across single-fact, multi-hop, multi-document comparison, absent-answer, ambiguous-entity, and metadata-scope categories. Each positive row labels exact indexed chunk IDs; absent-answer rows intentionally have no relevant chunks.
+
+Run a live retrieval evaluation and controlled experiments:
 
 ```bash
 python scripts/run_evaluation.py --dataset evaluation/dataset.json --output evaluation/report.json
+python scripts/run_retrieval_experiments.py --dataset evaluation/dataset.json --output-dir evaluation/experiments
 python -m pytest -q
 ```
 
-The report contains Hit Rate@K, MRR, Precision@K, dataset size, timestamp, and failure-category placeholders. Baselines must be interpreted against the actual live Qdrant corpus: the included offline runner is a deterministic smoke-evaluation fallback and does not claim live retrieval quality.
+The harness reports macro-averaged and per-category HitRate@K, MRR, Precision@K, Recall@K, nDCG@K, average context size, and latency. Baseline and after-change reports must use the same corpus and dataset. Do not interpret source-name-only precision or the original three-question report as chunk-level evidence.
+
+The baseline 3-question values are: HitRate@K 1.000, MRR 0.833, Precision@K 0.133. They are retained only as historical context, not as credible evidence for the expanded set.
+
+## Evaluation results (33-question corpus, source-level matching)
+
+| Configuration | K | N | HitRate@K | MRR | Precision@K | Recall@K | nDCG@K | Avg ctx |
+|---|---|---|---|---|---|---|---|---|
+| Baseline (3 questions, source-name) | 10 | 10 | 1.000 | 0.833 | 0.133 | — | — | — |
+| Dense-only, K=10 | 10 | 10 | 0.849 | 0.784 | 0.091 | 0.818 | 0.768 | 8.24 |
+| Hybrid, K=10 | 10 | 10 | 0.849 | 0.808 | 0.091 | 0.818 | 0.787 | 8.45 |
+| Hybrid + rerank + dedup, N=5 | 20 | 5 | 0.849 | 0.849 | 0.091 | 0.818 | 0.821 | 4.58 |
+| Hybrid + rerank + dedup + threshold 0.35 | 20 | 5 | 0.636 | 0.636 | 0.064 | 0.606 | 0.613 | 1.91 |
+
+**Chosen configuration:** hybrid search (`ENABLE_HYBRID_SEARCH=true`, `HYBRID_BM25_WEIGHT=0.35`), candidate `RETRIEVAL_TOP_K=20`, cross-encoder reranking with failure-safe fallback (`ENABLE_RERANKING=true`), final `RERANK_TOP_N=5`, deduplication enabled, `MIN_RELEVANCE_SCORE=0.0` (threshold 0.35 materially reduced HitRate/Recall, so it is left disabled by default). This keeps HitRate@K and Recall@K at their maximum (0.849 / 0.818) while delivering the smallest context (4.58 chunks) and the best MRR/nDCG among max-precision configurations.
+
+Full per-configuration results (latency included) are written to `evaluation/experiments/results.{md,csv,json}` by `scripts/run_phase4_experiments.py`; the generic experiment runner is `scripts/run_retrieval_experiments.py`.
+
+Note: the labeled `relevant_chunk_ids` are path-dependent hashes from a prior ingestion, so this run matches retrieved evidence by `source_file` against `expected_sources`. Chunk-level regeneration requires re-ingesting the corpus with the exact paths used to generate the labels.
 
 ### APIs and demo
 

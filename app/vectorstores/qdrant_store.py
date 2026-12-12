@@ -37,7 +37,7 @@ class QdrantVectorStore(BaseVectorStore):
         self.api_key = api_key if api_key is not None else os.getenv("QDRANT_API_KEY", "")
         self.path = path if path is not None else os.getenv("QDRANT_PATH", "./data/qdrant")
         self.collection_name = collection_name or os.getenv("QDRANT_COLLECTION", "documents")
-        self.embedding_model = os.getenv("EMBEDDING_MODEL", "all-mpnet-base-v2")
+        self.embedding_model = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
         self.backend = "qdrant"
 
         if self.url:
@@ -50,6 +50,7 @@ class QdrantVectorStore(BaseVectorStore):
 
         names = [item.name for item in self.client.get_collections().collections]
         self._vector_size = None
+        self._target_embedding_size = None
         self._collection_exists = self.collection_name in names
 
     def upsert(self, ids: List[str], embeddings: List[List[float]], documents: List[str],
@@ -162,3 +163,14 @@ class QdrantVectorStore(BaseVectorStore):
             "document_count": count,
             "status": status,
         }
+
+    def reset_collection(self) -> None:
+        """Delete and recreate this collection, used during embedding-dimension migrations."""
+        from qdrant_client.models import Distance, VectorParams
+        if getattr(self, "_collection_exists", False):
+            self.client.delete_collection(collection_name=self.collection_name)
+        self.client.create_collection(
+            collection_name=self.collection_name,
+            vectors_config=VectorParams(size=self._target_embedding_size, distance=Distance.COSINE),
+        )
+        self._collection_exists = True

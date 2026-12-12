@@ -112,3 +112,144 @@ def rerank_cross_encoder(query: str, items: List[RetrievedItem], model_name: str
     """Backward-compatible wrapper around the lazy, failure-safe reranker."""
     from app.reranker import Reranker
     return Reranker(model_name=model_name, enabled=enabled).rerank(query, items)
+
+
+def normalize_scores(items: Iterable[RetrievedItem]) -> List[RetrievedItem]:
+    items = list(items)
+    if not items:
+        return []
+    values = [float(item.score) for item in items]
+    low, high = min(values), max(values)
+    span = high - low
+    for item, value in zip(items, values):
+        item.score = 1.0 if span == 0 and value > 0 else (value - low) / span if span else 0.0
+    return items
+
+
+def weighted_score_fusion(
+    dense_items: Iterable[RetrievedItem],
+    bm25_items: Iterable[RetrievedItem] | None = None,
+    dense_weight: float = 0.65,
+) -> List[RetrievedItem]:
+    dense = normalize_scores(dense_items)
+    bm25 = normalize_scores(bm25_items) if bm25_items is not None else []
+    bm25_weight = max(0.0, min(1.0, 1.0 - dense_weight))
+    fused: Dict[str, float] = {}
+    item_by_key: Dict[str, RetrievedItem] = {}
+    for item in dense:
+        key = item.payload.get("chunk_id") or item.payload.get("text", "")[:240]
+        fused[key] = fused.get(key, 0.0) + dense_weight * item.score
+        item_by_key[key] = item
+    for item in bm25:
+        key = item.payload.get("chunk_id") or item.payload.get("text", "")[:240]
+        fused[key] = fused.get(key, 0.0) + bm25_weight * item.score
+        item_by_key[key] = item
+    result = []
+    for key in sorted(fused, key=fused.get, reverse=True):
+        item = item_by_key[key]
+        item.score = float(fused[key])
+        result.append(item)
+    return result
+
+
+def infer_metadata_scope(query: str) -> Dict[str, Any]:
+    if hasattr(query, "payload"):
+        payload = query.payload
+        scope = {}
+        source = payload.get("source_file") or payload.get("source")
+        if source:
+            scope["source_file"] = str(source)
+        return scope
+    scope: Dict[str, Any] = {}
+    q = query.lower()
+    filename_match = re.search(r"([a-z0-9_-]+(?:\.pdf|\.wav|\.png|\.jpg|\.mp[34]))", q)
+    if filename_match:
+        scope["source_file"] = filename_match.group(1)
+    elif "qdrant" in q:
+        scope["source_hint"] = "qdrant"
+    elif "hallucination" in q or "lettucedetect" in q:
+        scope["source_hint"] = "hallucination"
+    page_match = re.search(r"(?:page|pages?)\s+(\d+(?:\s*(?:-|to|,)\s*\d+)*)", q)
+    if page_match:
+        scope["page_hint"] = page_match.group(1)
+    section_match = re.search(r"(?:section|chapter)\s+[\"']?([a-z0-9 -]+)", q)
+    if section_match:
+        scope["section"] = section_match.group(1).strip(" .?\"")
+    return scope
+
+
+def apply_metadata_scope(items: Iterable[RetrievedItem] | RetrievedItem, scope: Dict[str, Any]):
+    if hasattr(items, "payload"):
+        return items
+    if not scope:
+        return list(items)
+    filtered = []
+    original = list(items)
+    for item in original:
+        payload = item.payload
+        source = str(payload.get("source_file") or payload.get("source") or "").lower()
+        page = str(payload.get("page", ""))
+        section = str(payload.get("section_heading") or "").lower()
+        ok = True
+        if scope.get("source_file"):
+            ok = ok and scope["source_file"].lower() in source
+        if scope.get("source_hint"):
+            ok = ok and scope["source_hint"] in source
+        if scope.get("page_hint"):
+            numbers = [int(n) for n in re.findall(r"\d+", scope["page_hint"])]
+            if page.isdigit():
+                ok = ok and int(page) in numbers
+        if scope.get("section"):
+            ok = ok and scope["section"] in section
+        if ok:
+            filtered.append(item)
+    return filtered or original
+
+
+def content_hash(text: str) -> str:
+    import hashlib
+    normalized = re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def deduplicate_near(items: Iterable[RetrievedItem], similarity_threshold: float = 0.92, threshold: float | None = None) -> List[RetrievedItem]:
+    """Remove exact and near-duplicate chunks, preferring the richest metadata."""
+    if threshold is not None:
+        similarity_threshold = threshold
+    from difflib import SequenceMatcher
+
+    kept: List[RetrievedItem] = []
+    seen_hashes = set()
+    seen_chunk_ids = set()
+    for item in items:
+        payload = item.payload
+        chunk_id = payload.get("chunk_id")
+        if chunk_id and str(chunk_id) in seen_chunk_ids:
+            continue
+        text = payload.get("text") or payload.get("content_preview") or ""
+        digest = content_hash(text)
+        if digest in seen_hashes:
+            continue
+        duplicate_index = None
+        for index, existing in enumerate(kept):
+            existing_payload = existing.payload
+            existing_text = existing_payload.get("text") or existing_payload.get("content_preview") or ""
+            if SequenceMatcher(None, text[:1000].lower(), existing_text[:1000].lower()).ratio() >= similarity_threshold:
+                duplicate_index = index
+                break
+        if duplicate_index is not None:
+            existing = kept[duplicate_index]
+            if len(payload) > len(existing.payload):
+                kept[duplicate_index] = item
+            continue
+        seen_hashes.add(digest)
+        if chunk_id:
+            seen_chunk_ids.add(str(chunk_id))
+        kept.append(item)
+    return kept
+
+
+def filter_by_relevance(items: Iterable[RetrievedItem], threshold: float) -> List[RetrievedItem]:
+    if threshold <= 0:
+        return list(items)
+    return [item for item in items if item.score >= threshold]
